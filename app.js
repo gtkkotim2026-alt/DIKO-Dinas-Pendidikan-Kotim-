@@ -557,7 +557,7 @@ async function pageDash() {
 
     let h = `<div class="dash-welcome">
       <div><div class="eyebrow">DASHBOARD</div><h2>Rekap Data Pendidikan Negeri</h2><p>Kabupaten Kotawaringin Timur</p></div>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sec" id="xjn" type="button">⬇ Unduh Excel per Jenjang</button><div class="dash-date">${kecamatan.length} Kecamatan</div></div>
+      <div class="dash-date">${kecamatan.length} Kecamatan</div>
     </div>`;
 
     h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
@@ -601,7 +601,6 @@ async function pageDash() {
     </div>`;
 
     $('#view').innerHTML = h;
-    if ($('#xjn')) $('#xjn').onclick = openExcelJenjang;
 
     // Load Chart.js and render
     if (typeof Chart === 'undefined') {
@@ -621,7 +620,8 @@ async function pageDash() {
 /* ---------- kebutuhan guru: dihitung otomatis dari data rombel ---------- */
 const fnum = n => String(Math.round((Number(n) || 0) * 10) / 10).replace('.', ',');
 const taNow = () => { const d = new Date(), y = d.getFullYear(), a = d.getMonth() >= 6 ? y : y - 1; return a + '/' + (a + 1); };
-const K = { jenjang: 'SD', tahun: '', hitung: 'asn', q: '', st: '', d: null };
+const K = { jenjang: 'SD', tahun: '', hitung: 'asn', q: '', st: '', d: null, d0: null, honor: false, hn: null, hl: [] };
+const kStatTxt = () => K.honor ? 'Guru PNS, PPPK, PPPK Paruh Waktu, dan Honor (sesuai Jabatan PTK)' : 'Hanya guru status PNS, PPPK, dan PPPK Paruh Waktu';
 const HITUNG = { asn: 'Hanya PNS, PPPK, dan PPPK Paruh Waktu' };
 const STFLT = { '': 'Semua status', kurang: 'Ada kekurangan guru', lebih: 'Ada kelebihan guru', sesuai: 'Sudah sesuai', kosong: 'Rombel belum diisi' };
 const stOk = (r, f) => !f || (f === 'kurang' && r.kurang > 0) || (f === 'lebih' && r.lebih > 0) || (f === 'sesuai' && r.status === 'Sesuai') || (f === 'kosong' && !r.ada_rombel);
@@ -741,8 +741,80 @@ async function pageKebutuhan() {
 }
 async function loadK() {
   const d = await api('analisis', { jenjang: K.jenjang, tahun: K.tahun, hitung: K.hitung });
-  K.d = d; K.tahun = d.tahun; drawK();
+  K.d0 = d; K.tahun = d.tahun; await kApply(); drawK();
 }
+async function kApply() {
+  if (!K.honor || !K.d0 || !K.d0.rows || !K.d0.tahunList || !K.d0.tahunList.length) { K.d = K.d0; K.hn = null; K.hl = []; return; }
+  const guru = (await api('list', { entity: 'guru' })).rows;
+  const r = kHonor(K.d0, guru); K.d = r.d; K.hn = r.info; K.hl = r.list;
+}
+
+/* Hitung ulang dengan guru Honor — dikelompokkan menurut Jabatan PTK (Guru Kelas, Guru BK, Guru Agama, dst.);
+   bila jabatannya Guru Mapel, dikelompokkan menurut isian Mata Pelajaran. Jabatan non-guru (TAS, operator, penjaga, dll.) tidak dihitung. */
+const KCON = {
+  kelas: /\b(kelas|paud|tk)\b/, agama: /\b(agama|pai|islam|pabp|kristen|katolik|hindu|buddha|budha|konghucu)\b/,
+  pjok: /\b(pjok|jasmani|olahraga|penjas|penjaskes)\b/, bk: /\b(bk|bimbingan|konseling)\b/,
+  inggris: /\binggris\b/, matematika: /\b(matematika|mtk)\b/, ipa: /\b(ipa|alam)\b/, ips: /\b(ips|sosial)\b/,
+  indonesia: /\bindonesia\b/, ppkn: /\b(ppkn|pkn|pancasila|kewarganegaraan)\b/, seni: /\b(seni|budaya|sbk|sbdp)\b/,
+  prakarya: /\b(prakarya|prk)\b/, informatika: /\b(informatika|tik|komputer)\b/, mulok: /\b(mulok|muatan lokal|bahasa daerah|daerah)\b/
+};
+const KCON_JB = ['kelas', 'bk', 'agama', 'pjok', 'informatika'];
+const r1 = v => Math.round((Number(v) || 0) * 10) / 10;
+const kIsNegeri = r => {
+  if (r.status_sekolah) return String(r.status_sekolah).toLowerCase().includes('negeri');
+  return /\b(TKN|TK\s*NEGERI|SDN|SD\s*NEGERI|SMPN|SMP\s*NEGERI|NEGERI)\b/.test((r.nama || '').toUpperCase());
+};
+function kHonor(d0, guru) {
+  const d = JSON.parse(JSON.stringify(d0));
+  const kats = (d.standar && d.standar.kat) || [];
+  const katOf = {};
+  Object.keys(KCON).forEach(c => { const x = kats.find(x => KCON[c].test(NORM(x.k + ' ' + x.n))); if (x) katOf[c] = x; });
+  const katN = k => (kats.find(x => x.k === k) || { n: k }).n;
+  const rowBy = {}; d.rows.forEach(r => { if (kIsNegeri(r)) rowBy[r.npsn] = r; });
+  const add = {}, info = { masuk: 0, skip: {} }, list = [];
+  const skip = (b, why) => { info.skip[why] = (info.skip[why] || 0) + 1; list.push(Object.assign({}, b, { hasil: 'Tidak dihitung', ket: why })); };
+  guru.forEach(g => {
+    const row = rowBy[g.npsn_sekolah]; if (!row) return;
+    if (!isHonorStatus(String(g.status || '').toLowerCase())) return;
+    const jbRaw = g.jabatan || g.jabatan_ptk || '', jb = NORM(jbRaw), mp = NORM(g.mapel);
+    const b = { nama: g.nama || '', npsn: row.npsn, sekolah: row.nama, status: g.status || '', jabatan: jbRaw, mapel: g.mapel || '' };
+    if (!row.ada_rombel) return skip(b, 'Rombel sekolah belum diisi');
+    if (jb && !/\bguru\b/.test(jb)) return skip(b, 'Jabatan PTK bukan guru');
+    let cons = KCON_JB.filter(c => KCON[c].test(jb)).slice(0, 1);
+    if (!cons.length) { const txt = mp || jb; cons = Object.keys(KCON).filter(c => c !== 'kelas' && KCON[c].test(txt)); }
+    if (!cons.length) return skip(b, (jb || mp) ? 'Jenis guru tidak dikenali dari Jabatan PTK/mapel' : 'Jabatan PTK dan mapel kosong');
+    const ks = cons.filter(c => katOf[c]);
+    if (!ks.length) return skip(b, 'Jenis guru tidak ada pada standar kebutuhan jenjang ini');
+    const w = 1 / ks.length, a = add[row.npsn] = add[row.npsn] || {};
+    ks.forEach(c => { a[katOf[c].k] = (a[katOf[c].k] || 0) + w; });
+    info.masuk++;
+    list.push(Object.assign({}, b, { hasil: 'Dihitung', ket: ks.map(c => katOf[c].n + (ks.length > 1 ? ' (' + fnum(r1(w)) + ')' : '')).join('; ') }));
+  });
+  const t = d.total;
+  d.rows.forEach(r => {
+    const a = add[r.npsn]; if (!a || !r.ada_rombel || !kIsNegeri(r)) return;
+    const oldSt = r.status; let addT = 0, dK = 0, dL = 0;
+    r.detail.forEach(x => {
+      const h = a[x.k] || 0; x.honor = r1(h); if (!h) return;
+      const oa = x.ada, ok = x.kurang, ol = x.lebih;
+      x.ada = r1(x.ada + h);
+      const sel = r1(x.ada - x.butuh); x.kurang = sel < 0 ? -sel : 0; x.lebih = sel > 0 ? sel : 0;
+      const c = d.kategori.find(c => (c.k && c.k === x.k) || c.n === katN(x.k));
+      if (c) { c.ada = r1(c.ada + x.ada - oa); c.kurang = r1(c.kurang + x.kurang - ok); c.lebih = r1(c.lebih + x.lebih - ol); }
+      addT += x.ada - oa; dK += x.kurang - ok; dL += x.lebih - ol;
+    });
+    r.honor = r1(addT); r.ada = r1(r.ada + addT); r.kurang = r1(r.kurang + dK); r.lebih = r1(r.lebih + dL);
+    r.status = r.kurang > 0 && r.lebih > 0 ? 'Kurang & Lebih' : r.kurang > 0 ? 'Kurang' : r.lebih > 0 ? 'Lebih' : 'Sesuai';
+    t.ada = r1(t.ada + addT); t.kurang = r1(t.kurang + dK); t.lebih = r1(t.lebih + dL);
+    if (oldSt !== r.status) { t.status[oldSt] = Math.max(0, (t.status[oldSt] || 0) - 1); t.status[r.status] = (t.status[r.status] || 0) + 1; }
+  });
+  return { d, info, list };
+}
+const kHonorNote = () => {
+  if (!K.honor || !K.hn) return '';
+  const sk = Object.entries(K.hn.skip), tot = sk.reduce((a, [, n]) => a + n, 0);
+  return `<p class="mu" style="margin:6px 0 0"><b>Guru Honor</b> ikut dihitung menurut <b>Jabatan PTK</b> (bila jabatannya Guru Mapel, menurut isian Mata Pelajaran): <b>${K.hn.masuk}</b> orang masuk perhitungan.${tot ? ` Tidak dihitung ${tot} orang — ${sk.map(([k, n]) => esc(k) + ' (' + n + ')').join(', ')}.` : ''} Rincian per orang ada di file Excel (sheet “Guru Honor”).</p>`;
+};
 const kSafe = async fn => { try { await fn(); } catch (e) { toast(e.message, 'er'); } };
 
 function kList() {
@@ -769,10 +841,11 @@ function drawK() {
   $('#view').innerHTML = `
   <div class="card"><div class="tools">${tabs}
     <select id="kth">${d.tahunList.map(x => `<option${x === d.tahun ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
-    <select id="khit" disabled style="opacity:.6">${Object.keys(HITUNG).map(k => `<option value="${k}" selected>${HITUNG[k]}</option>`).join('')}</select>
+    <select id="khit" disabled style="opacity:.6">${Object.keys(HITUNG).map(k => `<option value="${k}" selected>${K.honor ? 'PNS, PPPK, PPPK Paruh Waktu + Honor' : HITUNG[k]}</option>`).join('')}</select>
     <div class="sp"></div>
-    <button class="btn sec" id="kp1">Cetak Rekap</button><button class="btn sec" id="kp2">Cetak + Rincian Sekolah</button><button class="btn sec" id="kcsv">Ekspor CSV</button></div>
-    <p class="mu" style="margin:10px 0 0">${esc(ktitle())} · Hanya sekolah negeri · Hanya guru status PNS, PPPK, dan PPPK Paruh Waktu</p></div>
+    <button class="btn sec" id="kp1">Cetak Rekap</button><button class="btn sec" id="kp2">Cetak + Rincian Sekolah</button><button class="btn sec" id="kcsv">Ekspor CSV</button><button class="btn sec" id="kxls">⬇ Unduh Excel</button></div>
+    <div style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:600"><input type="checkbox" id="khon" style="width:auto"${K.honor ? ' checked' : ''}> Tambahkan guru Honor (dihitung ulang menurut Jabatan PTK)</label></div>
+    <p class="mu" style="margin:10px 0 0">${esc(ktitle())} · Hanya sekolah negeri · ${esc(kStatTxt())}</p></div>
   <div class="cards">
     <div class="stat"><b>${t.sekolah_rombel}<small class="mu"> / ${t.sekolah}</small></b>Sekolah (ada rombel / seluruhnya)</div>
     <div class="stat"><b>${t.rombel}</b>Rombel · ${t.siswa} siswa</div>
@@ -782,7 +855,7 @@ function drawK() {
     <div class="stat"><b style="color:#b54708">${fnum(t.lebih)}</b>KELEBIHAN guru</div>
   </div>
   <div class="card"><p style="margin:0">Sekolah kurang guru: <b>${kurS}</b> · kelebihan guru: <b>${lebS}</b> · sudah sesuai: <b>${t.status['Sesuai'] || 0}</b> · rombel belum diisi: <b>${t.status['Rombel belum diisi'] || 0}</b></p>
-    <p class="mu" style="margin:6px 0 0"><b>Kurang</b> = guru yang ada lebih sedikit dari kebutuhan. <b>Lebih</b> = guru yang ada melebihi kebutuhan. Dihitung per jenis guru, jadi kelebihan satu jenis tidak menutup kekurangan jenis lain.</p></div>
+    <p class="mu" style="margin:6px 0 0"><b>Kurang</b> = guru yang ada lebih sedikit dari kebutuhan. <b>Lebih</b> = guru yang ada melebihi kebutuhan. Dihitung per jenis guru, jadi kelebihan satu jenis tidak menutup kekurangan jenis lain.</p>${kHonorNote()}</div>
   <div class="card"><h3 style="margin-top:0">Rekap per jenis guru</h3><div class="tw"><table><thead><tr><th>Jenis guru</th><th>Cara menghitung (per sekolah)</th><th>Dibutuhkan</th><th>Ada</th><th>Kurang</th><th>Lebih</th></tr></thead><tbody>${rekap}</tbody></table></div>
     <details style="margin-top:10px"><summary><b>Bagaimana cara menghitungnya?</b></summary>
       <ol class="mu">
@@ -802,7 +875,7 @@ function kRowHTML(r, i, print) {
   const k = print ? (r.kurang > 0 ? `<span class="k">${fnum(r.kurang)}</span>` : '0') : nK(r.kurang);
   const l = print ? (r.lebih > 0 ? `<span class="l">${fnum(r.lebih)}</span>` : '0') : nL(r.lebih);
   const num = v => r.ada_rombel ? v : '–';
-  return `<tr><td>${i + 1}</td><td>${esc(r.nama)}<br><span class="${print ? 'note' : 'mu'}">${esc(r.npsn)}</span></td><td>${esc(r.kecamatan)}</td><td>${r.rombel}</td><td>${r.siswa}</td><td>${num(r.butuh)}</td><td>${fnum(r.ada)}</td><td>${r.ada_rombel ? k : '–'}</td><td>${r.ada_rombel ? l : '–'}</td><td>${st}</td>${print ? '' : `<td><button class="btn sm sec" data-n="${esc(r.npsn)}">Rincian</button></td>`}</tr>`;
+  return `<tr><td>${i + 1}</td><td>${esc(r.nama)}<br><span class="${print ? 'note' : 'mu'}">${esc(r.npsn)}</span></td><td>${esc(r.kecamatan)}</td><td>${r.rombel}</td><td>${r.siswa}</td><td>${num(r.butuh)}</td><td>${fnum(r.ada)}${r.honor ? `<br><span class="${print ? 'note' : 'mu'}">termasuk ${fnum(r.honor)} honor</span>` : ''}</td><td>${r.ada_rombel ? k : '–'}</td><td>${r.ada_rombel ? l : '–'}</td><td>${st}</td>${print ? '' : `<td><button class="btn sm sec" data-n="${esc(r.npsn)}">Rincian</button></td>`}</tr>`;
 }
 const kHead = print => `<thead><tr><th>No</th><th>Sekolah</th><th>Kecamatan</th><th>Rombel</th><th>Siswa</th><th>Dibutuhkan</th><th>Ada</th><th>Kurang</th><th>Lebih</th><th>Status</th>${print ? '' : '<th></th>'}</tr></thead>`;
 function drawKT() {
@@ -821,6 +894,8 @@ function bindK() {
   on('#kp1', 'onclick', () => printK(false));
   on('#kp2', 'onclick', () => printK(true));
   on('#kcsv', 'onclick', exportK);
+  on('#kxls', 'onclick', () => kSafe(exportKExcel));
+  on('#khon', 'onchange', e => kSafe(async () => { K.honor = e.target.checked; await kApply(); drawK(); }));
   on('#ktbl', 'onclick', e => { const b = e.target.closest('[data-n]'); if (b) openKDetail(b.dataset.n); });
 }
 
@@ -839,13 +914,13 @@ function kDetail(r, print) {
     + (!kur.length && !leb.length ? ' Jumlah guru sudah sesuai kebutuhan.' : '') + '</p>';
   if (K.jenjang === 'SMP' && !r.siswa) h += '<p class="mu">Catatan: jumlah siswa belum terisi di Data Rombel, sehingga kebutuhan guru BK belum terhitung.</p>';
   if (r.lain > 0) h += `<p class="mu">Catatan: ${fnum(r.lain)} guru belum dapat dikelompokkan (isian Mata Pelajaran kosong/tidak dikenali) sehingga tidak masuk perhitungan. Periksa di Data Guru.</p>`;
-  h += `<div class="tw"><table><thead><tr><th>Jenis guru</th><th>Cara menghitung</th><th>Hasil hitung</th><th>Dibutuhkan</th><th>Ada</th><th>Selisih</th></tr></thead><tbody>${r.detail.map(x => `<tr><td>${esc(kStd(x.k).n)}</td><td>${esc(kStd(x.k).rumus)}</td><td>${fnum(Math.round(x.des * 100) / 100).replace(/^(\d+)$/, '$1')}</td><td>${x.butuh}</td><td>${fnum(x.ada)}</td><td>${kSel(x.ada, x.butuh, print)}</td></tr>`).join('')}</tbody></table></div>`;
+  h += `<div class="tw"><table><thead><tr><th>Jenis guru</th><th>Cara menghitung</th><th>Hasil hitung</th><th>Dibutuhkan</th><th>Ada</th><th>Selisih</th></tr></thead><tbody>${r.detail.map(x => `<tr><td>${esc(kStd(x.k).n)}</td><td>${esc(kStd(x.k).rumus)}</td><td>${fnum(Math.round(x.des * 100) / 100).replace(/^(\d+)$/, '$1')}</td><td>${x.butuh}</td><td>${fnum(x.ada)}${x.honor ? ` <span class="mu">(${fnum(x.honor)} honor)</span>` : ''}</td><td>${kSel(x.ada, x.butuh, print)}</td></tr>`).join('')}</tbody></table></div>`;
   return h;
 }
 function openKDetail(npsn) {
   const r = K.d.rows.find(x => x.npsn === npsn); if (!r) return;
   const m = modal(r.nama, `<p class="mu" style="margin-top:0">NPSN ${esc(r.npsn)} · ${esc(r.kecamatan)} · TA ${esc(K.d.tahun)}</p>${kDetail(r, false)}<div style="margin-top:12px"><button type="button" class="btn sec" id="kdp">Cetak rincian sekolah ini</button></div>`, async () => {}, { ok: 'Tutup' });
-  $('#kdp', m).onclick = () => printDoc('Rincian Kebutuhan Guru — ' + r.nama, `<h1>RINCIAN KEBUTUHAN GURU</h1><div class="sub">${esc(r.nama)} · NPSN ${esc(r.npsn)} · ${esc(r.kecamatan)}<br>Tahun Ajaran ${esc(K.d.tahun)} · Hanya PNS/PPPK/PPPK Paruh Waktu</div>${kDetail(r, true)}${kSign()}`, false);
+  $('#kdp', m).onclick = () => printDoc('Rincian Kebutuhan Guru — ' + r.nama, `<h1>RINCIAN KEBUTUHAN GURU</h1><div class="sub">${esc(r.nama)} · NPSN ${esc(r.npsn)} · ${esc(r.kecamatan)}<br>Tahun Ajaran ${esc(K.d.tahun)} · ${esc(kStatTxt())}</div>${kDetail(r, true)}${kSign()}`, false);
 }
 
 /* ---------- cetak & ekspor ---------- */
@@ -869,7 +944,7 @@ th{background:#e9edf3}thead{display:table-header-group}tr{page-break-inside:avoi
 const kSign = () => `<div class="ttd">............................., ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br>Mengetahui,<br>Kepala Dinas Pendidikan<br><br><br><br>(................................)</div>`;
 function printK(detail) {
   const d = K.d, t = d.total, list = kList();
-  let b = `<h1>ANALISIS KEBUTUHAN GURU ${esc(K.jenjang)}</h1><div class="sub">Tahun Ajaran ${esc(d.tahun)} · Hanya guru status PNS, PPPK, dan PPPK Paruh Waktu${K.st || K.q ? '<br>Daftar dibatasi sesuai filter: ' + esc(STFLT[K.st]) + (K.q ? ' · “' + esc(K.q) + '”' : '') : ''}</div>
+  let b = `<h1>ANALISIS KEBUTUHAN GURU ${esc(K.jenjang)}</h1><div class="sub">Tahun Ajaran ${esc(d.tahun)} · ${esc(kStatTxt())}${K.st || K.q ? '<br>Daftar dibatasi sesuai filter: ' + esc(STFLT[K.st]) + (K.q ? ' · “' + esc(K.q) + '”' : '') : ''}</div>
   <div class="box"><div><b>${t.sekolah_rombel}/${t.sekolah}</b>Sekolah (ada rombel)</div><div><b>${t.rombel}</b>Rombel</div><div><b>${fnum(t.butuh)}</b>Dibutuhkan</div><div><b>${fnum(t.ada)}</b>Tersedia</div><div><b class="k">${fnum(t.kurang)}</b>Kekurangan</div><div><b class="l">${fnum(t.lebih)}</b>Kelebihan</div></div>
   <h2>Rekap per jenis guru</h2><table><thead><tr><th>Jenis guru</th><th>Cara menghitung (per sekolah)</th><th>Dibutuhkan</th><th>Ada</th><th>Kurang</th><th>Lebih</th></tr></thead><tbody>${d.kategori.map(c => `<tr><td>${esc(c.n)}</td><td>${esc(c.rumus)}</td><td>${fnum(c.butuh)}</td><td>${fnum(c.ada)}</td><td>${c.kurang > 0 ? `<span class="k">${fnum(c.kurang)}</span>` : 0}</td><td>${c.lebih > 0 ? `<span class="l">${fnum(c.lebih)}</span>` : 0}</td></tr>`).join('')}</tbody></table>
   <p class="note">Beban 1 guru = ${d.standar.beban} jam tatap muka/minggu. Hasil hitung dibulatkan ke angka terdekat (minimal 1). Selisih dihitung per jenis guru. Dasar: Juknis Peraturan Bersama 5 Menteri (2011).</p>
@@ -890,6 +965,42 @@ function exportK() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   a.download = `kebutuhan-guru-${K.jenjang}-${K.d.tahun.replace('/', '-')}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+
+async function exportKExcel() {
+  await loadXLSX();
+  const d = K.d, t = d.total, list = kList(), kat = (d.standar && d.standar.kat) || [];
+  const wb = XLSX.utils.book_new();
+  const rk = [['ANALISIS KEBUTUHAN GURU ' + K.jenjang + ' NEGERI'], ['Tahun Ajaran ' + d.tahun], [kStatTxt()], [],
+    ['Sekolah (ada rombel)', t.sekolah_rombel], ['Seluruh sekolah', t.sekolah], ['Rombel', t.rombel], ['Siswa', t.siswa],
+    ['Guru dibutuhkan', r1(t.butuh)], ['Guru tersedia', r1(t.ada)], ['Kekurangan guru', r1(t.kurang)], ['Kelebihan guru', r1(t.lebih)]];
+  if (K.honor && K.hn) rk.push(['Guru Honor yang dihitung (orang)', K.hn.masuk]);
+  rk.push([], ['Jenis guru', 'Cara menghitung (per sekolah)', 'Dibutuhkan', 'Ada', 'Kurang', 'Lebih']);
+  d.kategori.forEach(c => rk.push([c.n, c.rumus, r1(c.butuh), r1(c.ada), r1(c.kurang), r1(c.lebih)]));
+  const w1 = XLSX.utils.aoa_to_sheet(rk); w1['!cols'] = [{ wch: 34 }, { wch: 44 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
+  XLSX.utils.book_append_sheet(wb, w1, 'Rekap');
+
+  const head = ['No', 'NPSN', 'Sekolah', 'Kecamatan', 'Rombel', 'Siswa', 'Dibutuhkan', 'Ada'].concat(K.honor ? ['Termasuk Honor'] : []).concat(['Kurang', 'Lebih', 'Status']);
+  kat.forEach(c => head.push(c.n + ' (dibutuhkan)', c.n + ' (ada)', c.n + ' (kurang)', c.n + ' (lebih)'));
+  const rows = list.map((r, i) => {
+    const row = [i + 1, String(r.npsn || ''), r.nama, r.kecamatan, r.rombel, r.siswa, r.ada_rombel ? r.butuh : '', r1(r.ada)]
+      .concat(K.honor ? [r.honor || 0] : []).concat([r.ada_rombel ? r1(r.kurang) : '', r.ada_rombel ? r1(r.lebih) : '', r.status]);
+    kat.forEach(c => { const x = (r.detail || []).find(y => y.k === c.k); row.push(x && r.ada_rombel ? x.butuh : '', x ? r1(x.ada) : '', x && r.ada_rombel ? r1(x.kurang) : '', x && r.ada_rombel ? r1(x.lebih) : ''); });
+    return row;
+  });
+  const w2 = XLSX.utils.aoa_to_sheet([head].concat(rows));
+  w2['!cols'] = [{ wch: 5 }, { wch: 12 }, { wch: 36 }, { wch: 20 }].concat(head.slice(4).map(() => ({ wch: 13 })));
+  XLSX.utils.book_append_sheet(wb, w2, 'Daftar Sekolah');
+
+  if (K.honor && K.hl && K.hl.length) {
+    const h3 = ['No', 'Nama', 'NPSN', 'Sekolah', 'Status', 'Jabatan PTK', 'Mata Pelajaran', 'Hasil', 'Dihitung sebagai / Alasan'];
+    const w3 = XLSX.utils.aoa_to_sheet([h3].concat(K.hl.slice().sort((a, b) => String(a.sekolah).localeCompare(b.sekolah) || String(a.nama).localeCompare(b.nama))
+      .map((g, i) => [i + 1, g.nama, String(g.npsn || ''), g.sekolah, g.status, g.jabatan, g.mapel, g.hasil, g.ket])));
+    w3['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 12 }, { wch: 34 }, { wch: 26 }, { wch: 22 }, { wch: 26 }, { wch: 14 }, { wch: 44 }];
+    XLSX.utils.book_append_sheet(wb, w3, 'Guru Honor');
+  }
+  XLSX.writeFile(wb, `Kebutuhan-Guru-${K.jenjang}-${String(d.tahun).replace('/', '-')}${K.honor ? '-dengan-Honor' : ''}.xlsx`);
+  toast('File Excel berhasil dibuat', 'ok');
 }
 
 /* ---------- halaman data generik ---------- */
@@ -1803,7 +1914,7 @@ async function pageEntity(id) {
   const flts = ent.fields.filter(f => f.flt && f.t === 'select');
   $('#view').innerHTML = `<div id="extra"></div><div class="card"><div class="tools"><input id="q" type="search" placeholder="Cari…">
     ${flts.map(f => `<select data-f="${f.k}"><option value="">Semua ${esc(f.l)}</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select>`).join('')}
-    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}${id === 'sekolah' ? '<button class="btn sec" id="xjn">⬇ Excel per Jenjang</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
+    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}${id === 'guru' ? '<button class="btn sec" id="xjn">⬇ Excel Sekolah per Jenjang</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
   $('#q').oninput = e => { V.q = e.target.value; V.page = 1; drawTable(); };
   $$('[data-f]').forEach(s => s.onchange = () => { V.flt[s.dataset.f] = s.value; V.page = 1; drawTable(); });
   $('#exp').onclick = exportCSV;
