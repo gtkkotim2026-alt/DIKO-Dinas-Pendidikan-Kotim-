@@ -2008,9 +2008,17 @@ async function onTblClick(e) {
     const nama = refName(npsn);
     const gurus = (await api('list', { entity: 'guru' })).rows.filter(g => g.npsn_sekolah === npsn);
     const html = gurus.length ? `<div class="tw" style="max-height:400px"><table><thead><tr><th>Nama</th><th>NIP</th><th>Status</th><th>Mapel</th></tr></thead><tbody>
-      ${gurus.map(g => `<tr><td>${esc(g.nama)}</td><td>${esc(g.nip||'–')}</td><td>${esc(g.status||'–')}</td><td>${esc(g.mapel||'–')}</td></tr>`).join('')}
-    </tbody></table></div><p class="mu">${gurus.length} guru</p>` : '<div class="empty">Belum ada data guru di sekolah ini.</div>';
-    modal('Daftar Guru — ' + esc(nama), html, async () => {}, { ok: 'Tutup', cancel: 'Batal' });
+      ${gurus.map(g => `<tr data-gid="${esc(g.id)}" tabindex="0" role="button" style="cursor:pointer" title="Klik untuk melihat profil"><td><a href="#" style="font-weight:600">${esc(g.nama)}</a></td><td>${esc(g.nip||'–')}</td><td>${esc(g.status||'–')}</td><td>${esc(g.mapel||'–')}</td></tr>`).join('')}
+    </tbody></table></div><p class="mu">${gurus.length} guru · klik nama untuk melihat profil</p>` : '<div class="empty">Belum ada data guru di sekolah ini.</div>';
+    const m = modal('Daftar Guru — ' + nama, html, async () => {}, { ok: 'Tutup', cancel: 'Batal' });
+    const bukaProfil = e => {
+      const tr = e.target.closest('[data-gid]'); if (!tr) return;
+      e.preventDefault();
+      const g = gurus.find(x => x.id === tr.dataset.gid);
+      if (g) openGuruProfile(g);
+    };
+    m.addEventListener('click', bukaProfil);
+    m.addEventListener('keydown', e => { if (e.key === 'Enter') bukaProfil(e); });
     return;
   }
     if (a === 'undangan') return cetakUndangan(rec);
@@ -2032,6 +2040,18 @@ function openView(rec) {
     return `<dt>${esc(f.l)}</dt><dd>${cell(f, rec[f.k])}</dd>`;
   }).join('');
   modal('Detail', `<dl>${body}</dl>`, async () => {}, { ok: 'Tutup', cancel: 'Batal' });
+}
+function openGuruProfile(g) {
+  const ent = S.schema.guru;
+  if (!ent) return toast('Skema data guru tidak tersedia', 'er');
+  const foto = g.foto || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(g.nama || '') + '&background=1a56db&color=fff&size=120';
+  const rows = ent.fields.filter(f => (!f.v || f.calc) && f.k !== 'foto')
+    .map(f => `<dt>${esc(f.l)}</dt><dd>${cell(f, g[f.k])}</dd>`).join('');
+  modal('Profil Guru', `<div style="text-align:center;margin-bottom:16px">
+      <img src="${esc(foto)}" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:4px solid #e0e7ff">
+      <h3 style="margin:10px 0 2px">${esc(g.nama)}</h3>
+      <div class="mu">${g.nip ? 'NIP ' + esc(g.nip) : 'Tanpa NIP'}</div></div>
+    <dl>${rows}</dl>`, async () => {}, { ok: 'Tutup', cancel: 'Kembali' });
 }
 function openForm(rec) {
   const ent = V.ent, isNew = !rec, r = rec || {}, sek = S.user.role === 'sekolah';
