@@ -557,7 +557,7 @@ async function pageDash() {
 
     let h = `<div class="dash-welcome">
       <div><div class="eyebrow">DASHBOARD</div><h2>Rekap Data Pendidikan Negeri</h2><p>Kabupaten Kotawaringin Timur</p></div>
-      <div class="dash-date">${kecamatan.length} Kecamatan</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sec" id="xjn" type="button">⬇ Unduh Excel per Jenjang</button><div class="dash-date">${kecamatan.length} Kecamatan</div></div>
     </div>`;
 
     h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
@@ -601,6 +601,7 @@ async function pageDash() {
     </div>`;
 
     $('#view').innerHTML = h;
+    if ($('#xjn')) $('#xjn').onclick = openExcelJenjang;
 
     // Load Chart.js and render
     if (typeof Chart === 'undefined') {
@@ -1802,10 +1803,11 @@ async function pageEntity(id) {
   const flts = ent.fields.filter(f => f.flt && f.t === 'select');
   $('#view').innerHTML = `<div id="extra"></div><div class="card"><div class="tools"><input id="q" type="search" placeholder="Cari…">
     ${flts.map(f => `<select data-f="${f.k}"><option value="">Semua ${esc(f.l)}</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select>`).join('')}
-    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
+    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}${id === 'sekolah' ? '<button class="btn sec" id="xjn">⬇ Excel per Jenjang</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
   $('#q').oninput = e => { V.q = e.target.value; V.page = 1; drawTable(); };
   $$('[data-f]').forEach(s => s.onchange = () => { V.flt[s.dataset.f] = s.value; V.page = 1; drawTable(); });
   $('#exp').onclick = exportCSV;
+  if ($('#xjn')) $('#xjn').onclick = openExcelJenjang;
   if ($('#imp')) $('#imp').onclick = openImport;
   if ($('#rfr')) $('#rfr').onclick = async e => {
     const b = e.currentTarget; b.disabled = true;
@@ -2173,6 +2175,93 @@ function loadXLSX() {
     s.onload = res; s.onerror = () => rej(new Error('Pustaka Excel gagal dimuat. Periksa koneksi internet.'));
     document.head.appendChild(s);
   });
+}
+
+/* ---------- unduh Excel seluruh sekolah per jenjang (TK, SD, SMP) + opsi guru Honor ---------- */
+const isHonorStatus = st => /honor|gtt|ptt|kontrak/.test(st);
+async function openExcelJenjang() {
+  try { await loadXLSX(); } catch (e) { return toast(e.message, 'er'); }
+  const body = `<p class="mu" style="margin-top:0">Satu file Excel berisi satu sheet per jenjang (seluruh sekolah), ditambah sheet Rekap.</p>
+    <div class="fg">
+      <div class="full"><label>Jenjang</label>
+        <div style="display:flex;gap:18px;flex-wrap:wrap">${['TK', 'SD', 'SMP'].map(j => `<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600"><input type="checkbox" id="xj_${j}" checked style="width:auto"> ${j}</label>`).join('')}</div></div>
+      <div class="full"><label>Status Sekolah</label>
+        <select id="xj_st"><option value="">Semua (Negeri &amp; Swasta)</option><option value="negeri">Hanya Negeri</option><option value="swasta">Hanya Swasta</option></select></div>
+      <div class="full"><label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:600"><input type="checkbox" id="xj_honor" style="width:auto"> Tambahkan guru <b>Honor</b> (kolom “Honor” dan “Total Guru”)</label>
+        <div class="mu" style="margin-top:4px;font-size:12px">Bila tidak dicentang, hanya guru PNS, PPPK, dan PPPK Paruh Waktu yang dihitung.</div></div>
+    </div>`;
+  modal('Unduh Excel Sekolah per Jenjang', body, async m => {
+    const jj = ['TK', 'SD', 'SMP'].filter(j => $('#xj_' + j, m).checked);
+    if (!jj.length) throw new Error('Pilih minimal satu jenjang.');
+    await buildExcelJenjang({ jenjang: jj, status: $('#xj_st', m).value, honor: $('#xj_honor', m).checked });
+    toast('File Excel berhasil dibuat', 'ok');
+  }, { ok: '⬇ Unduh Excel' });
+}
+async function buildExcelJenjang(o) {
+  const [sekolah, guru, rombel] = await Promise.all([
+    api('list', { entity: 'sekolah' }).then(r => r.rows),
+    api('list', { entity: 'guru' }).then(r => r.rows),
+    api('list', { entity: 'rombel' }).then(r => r.rows)
+  ]);
+  const stSek = s => String(s.status_sekolah || '').toLowerCase();
+  const sekList = sekolah.filter(s => o.jenjang.includes(s.jenjang) && (!o.status || stSek(s).includes(o.status)));
+  const tahun = rombel.map(r => String(r.tahun_ajaran || '')).filter(Boolean).sort().pop() || '';
+
+  const agg = {};
+  sekList.forEach(s => { agg[s.npsn] = { rombel: 0, siswa: 0, pns: 0, pppk: 0, paruh: 0, honor: 0, lain: 0 }; });
+  rombel.forEach(r => {
+    const a = agg[r.npsn_sekolah || r.npsn]; if (!a) return;
+    if (tahun && r.tahun_ajaran && String(r.tahun_ajaran) !== tahun) return;
+    a.rombel += Number(r.jumlah_rombel) || 1;
+    a.siswa += Number(r.jumlah_siswa) || 0;
+  });
+  guru.forEach(g => {
+    const a = agg[g.npsn_sekolah]; if (!a) return;
+    const st = String(g.status || '').toLowerCase();
+    if (st.includes('pppk')) { if (st.includes('paruh')) a.paruh++; else a.pppk++; }
+    else if (st.includes('pns')) a.pns++;
+    else if (isHonorStatus(st)) a.honor++;
+    else a.lain++;
+  });
+
+  const showLain = sekList.some(s => agg[s.npsn].lain > 0);
+  const head = ['No', 'NPSN', 'Nama Sekolah', 'Status', 'Kecamatan', 'Jml Rombel', 'Jml Siswa', 'PNS', 'PPPK', 'PPPK Paruh Waktu', 'Jumlah ASN']
+    .concat(o.honor ? ['Honor'] : []).concat(showLain ? ['Status Lain'] : []).concat(o.honor ? ['Total Guru'] : []);
+  const rowOf = (a) => {
+    const asn = a.pns + a.pppk + a.paruh;
+    return [a.rombel, a.siswa, a.pns, a.pppk, a.paruh, asn]
+      .concat(o.honor ? [a.honor] : []).concat(showLain ? [a.lain] : [])
+      .concat(o.honor ? [asn + a.honor + (showLain ? a.lain : 0)] : []);
+  };
+  const addUp = list => list.reduce((t, a) => { Object.keys(t).forEach(k => t[k] += a[k]); return t; },
+    { rombel: 0, siswa: 0, pns: 0, pppk: 0, paruh: 0, honor: 0, lain: 0 });
+  const widths = [5, 12, 38, 10, 22, 11, 11, 8, 8, 18, 13].concat(o.honor ? [9] : []).concat(showLain ? [12] : []).concat(o.honor ? [12] : []).map(w => ({ wch: w }));
+
+  const wb = XLSX.utils.book_new();
+  const rekap = [['REKAP DATA SEKOLAH, ROMBEL, DAN GURU PER JENJANG'], ['Kabupaten Kotawaringin Timur' + (tahun ? ' · Tahun Ajaran ' + tahun : '')],
+    ['Status sekolah: ' + (o.status ? (o.status === 'negeri' ? 'Negeri' : 'Swasta') : 'Negeri & Swasta') + ' · ' + (o.honor ? 'termasuk guru Honor' : 'tanpa guru Honor')], [],
+    ['Jenjang', 'Jumlah Sekolah'].concat(head.slice(5))];
+  const grand = [];
+  const sheets = [];
+  o.jenjang.forEach(j => {
+    const list = sekList.filter(s => s.jenjang === j)
+      .sort((x, y) => String(x.kecamatan || '').localeCompare(String(y.kecamatan || '')) || String(x.nama || '').localeCompare(String(y.nama || '')));
+    const aggs = list.map(s => agg[s.npsn]);
+    const t = addUp(aggs); grand.push(...aggs);
+    const rows = list.map((s, i) => [i + 1, String(s.npsn || ''), s.nama || '', s.status_sekolah || '', s.kecamatan || ''].concat(rowOf(agg[s.npsn])));
+    rows.push(['', '', 'TOTAL ' + j + ' (' + list.length + ' sekolah)', '', ''].concat(rowOf(t)));
+    const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
+    ws['!cols'] = widths; ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+    sheets.push([j, ws]);
+    rekap.push([j, list.length].concat(rowOf(t)));
+  });
+  rekap.push(['TOTAL', sekList.length].concat(rowOf(addUp(grand))));
+  const wsR = XLSX.utils.aoa_to_sheet(rekap);
+  wsR['!cols'] = [{ wch: 12 }, { wch: 15 }].concat(widths.slice(5));
+  XLSX.utils.book_append_sheet(wb, wsR, 'Rekap');
+  sheets.forEach(([j, ws]) => XLSX.utils.book_append_sheet(wb, ws, j));
+  const tgl = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `DIKO-Sekolah-per-Jenjang${o.honor ? '-dengan-Honor' : ''}-${tgl}.xlsx`);
 }
 
 async function openImport() {
