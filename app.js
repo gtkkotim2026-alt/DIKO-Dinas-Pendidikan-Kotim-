@@ -337,8 +337,16 @@ function goPembinaan(r, keep) {
   sessionStorage.setItem('pdrf', JSON.stringify(r.refs || []));
   if (keep) location.href = 'pembinaan.html'; else location.replace('pembinaan.html');
 }
+/* Modul Mediasi: halaman terpisah (mediasi.html), sesi dibawa lewat sessionStorage seperti modul Pembinaan */
+function goMediasi(r, keep) {
+  sessionStorage.setItem('pdtk', S.token || r.token || '');
+  sessionStorage.setItem('pdus', JSON.stringify(r.user || {}));
+  sessionStorage.setItem('pdrf', JSON.stringify(r.refs || []));
+  if (keep) location.href = 'mediasi.html'; else location.replace('mediasi.html');
+}
 function init(r) {
   if (r.user && r.user.role === 'admin_pembinaan') { goPembinaan(r); return; }
+  if (r.user && r.user.role === 'admin_mediasi') { goMediasi(r); return; }
   S.user = r.user; S.schema = r.schema; S.refs = r.refs;
   $('#root').innerHTML = `<div class="app"><aside id="side">
     <div class="brand">
@@ -389,7 +397,7 @@ async function route() {
     else if (id === 'portal_guru') await pagePortalGuru();
     else if (id === 'tentang') await pageTentang();
     else if (id === 'disiplin') await pagePembinaan();
-    else if (id === 'modul_mediasi') await pageEntity('mediasi');
+    else if (id === 'modul_mediasi') { goMediasi({ token: S.token, user: S.user, refs: S.refs }, true); return; }
     else if (id === 'modul_mutasi') await pageEntity('mutasi');
     else if (id === 'portal_sekolah') await pagePortalSekolah();
     else if (id === 'lokasi') await pageLokasi();
