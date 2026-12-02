@@ -2810,13 +2810,15 @@ async function pageMediasi() {
     <div id="mtbl"></div></div>`;
   const draw = () => {
     const q = ($('#mq').value || '').toLowerCase();
-    const list = rows.filter(k => !q || (k.nama + ' ' + k.nip + ' ' + k.sekolah + ' ' + k.pasangan + ' ' + k.no_perkara).toLowerCase().includes(q));
-    $('#mtbl').innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>Satuan Pendidikan</th><th>Kedudukan</th><th>Pasangan</th><th>No. Perkara</th><th>Proses</th><th>Dokumen</th></tr></thead><tbody>
-      ${list.map((k, i) => `<tr><td>${i + 1}</td><td><b>${esc(k.nama)}</b><br><span class="mu">${esc(k.nip || 'tanpa NIP')}</span></td><td>${esc(k.sekolah || '–')}</td><td>${esc(k.peran || '–')}</td><td>${esc(k.pasangan || '–')}</td><td>${esc(k.no_perkara || '–')}</td><td>${proses(k.proses)}</td><td class="act" style="text-align:left;min-width:260px">${dok(k)}</td></tr>`).join('')}
+    const list = rows.filter(k => !q || (k.nama + ' ' + k.nip + ' ' + k.sekolah + ' ' + k.pasangan + ' ' + k.no_perkara + ' ' + (k.pelapor || '')).toLowerCase().includes(q));
+    $('#mtbl').innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>Satuan Pendidikan</th><th>Kedudukan</th><th>Pasangan</th><th>No. Perkara</th><th>Proses</th><th>Dokumen</th><th>Detail</th></tr></thead><tbody>
+      ${list.map((k, i) => `<tr><td>${i + 1}</td><td><b>${esc(k.nama)}</b><br><span class="mu">${esc(k.nip || 'tanpa NIP')}</span></td><td>${esc(k.sekolah || '–')}</td><td>${esc(k.peran || '–')}</td><td>${esc(k.pasangan || '–')}</td><td>${esc(k.no_perkara || '–')}</td><td>${proses(k.proses)}</td><td class="act" style="text-align:left;min-width:260px">${dok(k)}</td><td><button class="btn sm" data-det="${esc(k.id)}">Lihat Lengkap</button></td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">Belum ada data mediasi perceraian.</div>';
   };
   $('#mq').oninput = draw; draw();
   $('#view').onclick = async e => {
+    const dt = e.target.closest('[data-det]');
+    if (dt) return mediasiDetail(dt.dataset.det);
     const b = e.target.closest('[data-doc]');
     if (!b) return;
     const w = window.open('', '_blank');
@@ -2828,6 +2830,64 @@ async function pageMediasi() {
       if (w) w.location = url; else window.open(url, '_blank');
     } catch (er) { if (w) w.close(); toast(er.message, 'er'); }
   };
+}
+
+/* ---------- Mediasi Perceraian: tampilan lengkap satu laporan (semua tahap, jawaban BAP, petugas, foto, dokumen) ---------- */
+async function mediasiDetail(id) {
+  let r;
+  try { r = await api('mdDetail', { id }, true); } catch (e) { return toast(e.message, 'er'); }
+  const k = r.kasus, rk = r.rekaman || {};
+  const T = v => (v === '' || v == null) ? '<span class="mu">–</span>' : esc(v).replace(/\n/g, '<br>');
+  const D = v => v ? esc(fmtDate(v)) : '<span class="mu">–</span>';
+  const kv = pairs => `<div style="display:grid;grid-template-columns:170px 1fr;gap:5px 14px;font-size:13px">${pairs.map(p => `<div style="color:#64748b">${esc(p[0])}</div><div>${p[1]}</div>`).join('')}</div>`;
+  const orang = (c, p) => { const n = c[p + '_nama'], j = c[p + '_jabatan'], nip = c[p + '_nip']; return n ? `${esc(n)}${j ? ' · ' + esc(j) : ''}${nip ? '<br><span class="mu">NIP ' + esc(nip) + '</span>' : ''}` : '<span class="mu">–</span>'; };
+  const ttd = c => c.ttd_nama || c.ttd_jabatan ? `${esc((c.ttd_an ? c.ttd_an + ' ' : '') + (c.ttd_jabatan || ''))}${c.ttd_nama ? '<br><b>' + esc(c.ttd_nama) + '</b>' : ''}${c.ttd_nip ? '<br><span class="mu">NIP ' + esc(c.ttd_nip) + (c.ttd_pangkat ? ' · ' + esc(c.ttd_pangkat) : '') + '</span>' : ''}` : '<span class="mu">–</span>';
+  const meta = c => `<span class="mu" style="font-size:11px">Dicatat oleh ${esc(c.dibuat_oleh || '–')} · ${esc(c.diubah_pada || '')}</span>`;
+  const foto = c => (c.foto || []).length ? `<div style="margin-top:8px"><button type="button" class="btn sm sec" data-foto="${c.foto.map(f => f.id).join(',')}">📷 Tampilkan ${c.foto.length} foto dokumentasi</button><div class="mdfoto" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div></div>` : '';
+  const box = (t, inner) => `<div style="border:1px solid #dbe4f3;border-radius:12px;padding:12px 14px;margin:8px 0">${t ? `<div style="font-weight:700;margin-bottom:8px">${t}</div>` : ''}${inner}</div>`;
+  const sec = (t, n) => `<h4 style="margin:18px 0 4px;color:#1e3a8a">${esc(t)} <span class="mu" style="font-weight:400">(${n})</span></h4>`;
+  const none = '<div class="mu" style="padding:6px 0">Belum ada data.</div>';
+  const pg = (rk.pg || []).map(c => box(`Pemanggilan ${esc(c.panggilan_ke || '')}`, kv([['Nomor surat', T(c.no_surat)], ['Tanggal surat', D(c.tgl_surat)], ['Hari/tgl menghadap', D(c.tgl_menghadap)], ['Pukul', T(c.pukul)], ['Tempat', T(c.tempat)], ['Penandatangan', ttd(c)]]) + meta(c))).join('') || none;
+  const md = (rk.md || []).sort((a, b) => Number(a.mediasi_ke) - Number(b.mediasi_ke)).map(c => box(`Mediasi ${c.mediasi_ke == 2 ? 'II' : 'I'} · <span class="badge ${/^Berhasil/.test(c.hasil) ? 'ok' : /^Gagal/.test(c.hasil) ? 'er' : 'wr'}">${esc(c.hasil || '–')}</span>`, kv([['Tanggal mediasi', D(c.tgl_mediasi)], ['Tempat', T(c.tempat)], ['Mediator', orang(c, 'mediator')], ['Saksi I', orang(c, 'saksi1')], ['Saksi II', orang(c, 'saksi2')], ['Catatan / kesimpulan', T(c.catatan)], ['Penandatangan', ttd(c)]]) + foto(c) + '<div style="margin-top:6px">' + meta(c) + '</div>')).join('') || none;
+  const bap = (rk.bap || []).map(c => {
+    let qa = ''; for (let i = 1; i <= 15; i++) { const q = c['pertanyaan_' + i]; if (q || c['jawaban_' + i]) qa += `<div style="border-left:3px solid #1d4ed8;padding-left:10px;margin:7px 0"><b>${i}. ${esc(q)}</b><div>${T(c['jawaban_' + i])}</div></div>`; }
+    return box(`BAP ${esc(c.peran || '')} · ${esc(c.nama_diperiksa || '')}`, kv([['Nama diperiksa', T(c.nama_diperiksa)], ['NIP', T(c.nip_diperiksa)], ['Instansi / pekerjaan', T(c.instansi_diperiksa)], ['Tanggal pemeriksaan', D(c.tgl_pemeriksaan)], ['Tempat', T(c.tempat)], ['Pemeriksa', orang(c, 'mediator')], ['Saksi I', orang(c, 'saksi1')], ['Saksi II', orang(c, 'saksi2')], ['Penandatangan', ttd(c)]]) + `<div style="margin-top:10px;font-weight:700">Pertanyaan &amp; Jawaban</div>${qa || none}` + foto(c) + '<div style="margin-top:6px">' + meta(c) + '</div>');
+  }).join('') || none;
+  const pl = (rk.pl || []).map(c => box('Pelimpahan', kv([['Nomor surat', T(c.no_surat)], ['Tanggal surat', D(c.tgl_surat)], ['Lampiran', T(c.lampiran)], ['Kepada', T(c.kepada)], ['Hasil mediasi akhir', T(c.hasil)], ['Penandatangan', ttd(c)]]) + meta(c))).join('') || none;
+  const JN = ['Panggilan I', 'Panggilan II', 'BA Mediasi I', 'BA Mediasi II', 'BAP Penggugat', 'BAP Tergugat', 'Pelimpahan'];
+  const dk = JN.map(j => (r.dokumen || []).find(d => d.jenis === j)).filter(Boolean).map(d => `<button type="button" class="btn sm sec" data-doc="${esc(d.id)}">${esc(d.jenis)}</button>`).join(' ') || '<span class="mu">Belum ada dokumen scan.</span>';
+  const body = box('Data Laporan', kv([['Nomor laporan', T(k.no_laporan)], ['Tanggal laporan', D(k.tgl_laporan)], ['Nama ASN', `<b>${esc(k.nama)}</b>`], ['NIP', T(k.nip)], ['Pangkat / Gol.', T(k.pangkat)], ['Jabatan', T(k.jabatan)], ['Satuan pendidikan', T(k.sekolah)], ['Kedudukan ASN', T(k.peran)], ['Nama pasangan', T(k.pasangan)], ['Instansi pasangan', T(k.instansi_pasangan)], ['No. perkara', T(k.no_perkara)], ['Pengadilan', T(k.pengadilan)], ['Alasan / uraian', T(k.alasan)], ['Pelapor', T(k.pelapor)], ['Proses saat ini', `<span class="badge ${k.proses === 'Pelimpahan' ? 'ok' : 'wr'}">${esc(k.proses || '–')}</span>`], ['Dibuat / diubah', `<span class="mu">${esc(k.dibuat_oleh || '–')} · ${esc(k.diubah_pada || '')}</span>`]]))
+    + sec('Pemanggilan', (rk.pg || []).length) + pg + sec('Mediasi', (rk.md || []).length) + md + sec('Berita Acara Pemeriksaan (BAP)', (rk.bap || []).length) + bap
+    + sec('Pelimpahan', (rk.pl || []).length) + pl + sec('Dokumen scan (bertanda tangan)', (r.dokumen || []).length) + `<div style="margin:6px 0 4px">${dk}</div>`;
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="box" style="background:#fff;color:#0f172a;border-radius:14px;width:96vw;max-width:920px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden"><div class="mh" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #dbe4f3"><b>Mediasi Perceraian · ${esc(k.nama)}</b><button type="button" class="x" aria-label="Tutup" style="font-size:22px;background:none;border:0;cursor:pointer">×</button></div><div class="mb" style="padding:4px 16px 14px;overflow:auto">${body}</div><div class="mf" style="padding:10px 16px;border-top:1px solid #dbe4f3;text-align:right"><button type="button" class="btn sec" data-c>Tutup</button></div></div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $('.x', m).onclick = close; $('[data-c]', m).onclick = close;
+  m.addEventListener('click', async e => {
+    if (e.target === m) return close();
+    const fb = e.target.closest('[data-foto]');
+    if (fb) {
+      fb.disabled = true; const wrap = fb.nextElementSibling; wrap.innerHTML = '<span class="mu">Memuat foto…</span>';
+      try {
+        const out = [];
+        for (const fid of fb.dataset.foto.split(',')) { const f = await api('mdFotoFile', { id: fid }, true); out.push(`data:${f.mime};base64,${f.b64}`); }
+        wrap.innerHTML = out.map(u => `<a href="${u}" target="_blank"><img src="${u}" style="width:110px;height:138px;object-fit:cover;border-radius:6px;border:1px solid #dbe4f3"></a>`).join('');
+        fb.remove();
+      } catch (er) { wrap.innerHTML = ''; fb.disabled = false; toast(er.message, 'er'); }
+      return;
+    }
+    const b = e.target.closest('[data-doc]');
+    if (!b) return;
+    const w = window.open('', '_blank');
+    try {
+      const f = await api('mdFile', { id: b.dataset.doc }, true);
+      const bin = atob(f.b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: f.mime }));
+      if (w) w.location = url; else window.open(url, '_blank');
+    } catch (er) { if (w) w.close(); toast(er.message, 'er'); }
+  });
 }
 
 (async function boot() {
