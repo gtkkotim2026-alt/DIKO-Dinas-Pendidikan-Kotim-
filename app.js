@@ -3140,3 +3140,81 @@ function cetakPelimpahan(r) {
     3. Inspektur Daerah Kabupaten Kotawaringin Timur di Sampit</p>`;
   openPrint('Pelimpahan ke BKPSDM', body);
 }
+/* =====================================================================
+   DIKO — Pembinaan Disiplin (HANYA BACA) ala Mediasi Perceraian.
+   Tempel di PALING BAWAH app.js. Deklarasi ulang pagePembinaan()
+   menggantikan versi lama. Tidak perlu ubah Code.gs.
+   ===================================================================== */
+async function pagePembinaan() {
+  $('#ttl').textContent = 'Pembinaan Disiplin';
+  $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
+  const r = await api('pdList', {}, true), rows = r.rows || [], canDel = !!r.bisa_hapus;
+  const JN = ['Pemanggilan I','Pemanggilan II','BAP','Pernyataan','Pelimpahan'].concat(Array.from({length:9},(_,i)=>'Dokumentasi '+(i+1)));
+  const LBL = { 'Pernyataan': 'Surat Pernyataan' };
+  const dok = k => JN.map(j => (k.dokumen || []).find(d => d.jenis === j)).filter(Boolean)
+    .map(d => `<button type="button" class="btn sm sec" data-doc="${esc(d.id)}">${esc(/Dokumentasi/.test(d.jenis) ? '📷 Foto ' + d.jenis.replace('Dokumentasi ','') : (LBL[d.jenis] || d.jenis))}</button>`).join(' ')
+    || '<span class="mu">Belum ada dokumen</span>';
+  const pr = s => `<span class="badge ${s === 'Pelimpahan' ? 'ok' : 'wr'}">${esc(s || '–')}</span>`;
+  $('#view').innerHTML = `<div class="card"><div class="tools"><input id="pq" type="search" placeholder="Cari nama / NIP / sekolah / pelanggaran…"><div class="sp"></div><span class="mu">${rows.length} orang · hanya baca (diproses di Modul Pembinaan)</span></div><div id="ptbl"></div></div>`;
+  const draw = () => {
+    const q = ($('#pq').value || '').toLowerCase();
+    const list = rows.filter(k => !q || (k.nama + ' ' + k.nip + ' ' + k.sekolah + ' ' + k.pelanggaran + ' ' + (k.no_laporan || '')).toLowerCase().includes(q));
+    $('#ptbl').innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>Satuan Pendidikan</th><th>Pelanggaran</th><th>Proses</th><th>Dokumen</th><th>Detail</th>${canDel ? '<th></th>' : ''}</tr></thead><tbody>${list.map((k,i) => `<tr><td>${i+1}</td><td><b>${esc(k.nama)}</b><br><span class="mu">${esc(k.nip || 'tanpa NIP')}</span></td><td>${esc(k.sekolah || '–')}</td><td>${esc(k.pelanggaran || '–')}<br><span class="mu">${esc(k.no_laporan || '')}</span></td><td>${pr(k.proses)}</td><td class="act" style="text-align:left;min-width:260px">${dok(k)}</td><td><button class="btn sm" data-det="${esc(k.id)}">Lihat Lengkap</button></td>${canDel ? `<td><button class="btn sm dan" data-del="${esc(k.id)}">Hapus</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Belum ada data pembinaan disiplin.</div>';
+  };
+  $('#pq').oninput = draw; draw();
+  $('#view').onclick = async e => {
+    const dt = e.target.closest('[data-det]'); if (dt) return pembinaanDetail(dt.dataset.det);
+    const del = e.target.closest('[data-del]');
+    if (del && canDel && confirm('Hapus data pembinaan beserta seluruh dokumennya? Tindakan tidak dapat dibatalkan.')) {
+      try { await api('pdDelete', { id: del.dataset.del }, true); toast('Data dihapus', 'ok'); pagePembinaan(); } catch (er) { toast(er.message, 'er'); }
+      return;
+    }
+    const b = e.target.closest('[data-doc]'); if (!b) return;
+    const w = window.open('', '_blank');
+    try {
+      const f = await api('pdFile', { id: b.dataset.doc }, true), bin = atob(f.b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: f.mime }));
+      if (w) w.location = url; else window.open(url, '_blank');
+    } catch (er) { if (w) w.close(); toast(er.message, 'er'); }
+  };
+}
+
+/* ---------- Pembinaan Disiplin: tampilan lengkap satu laporan (ala mediasiDetail) ---------- */
+async function pembinaanDetail(id) {
+  const r = await api('pdList', {}, true), k = (r.rows || []).find(x => x.id === id);
+  if (!k) return toast('Laporan tidak ditemukan', 'er');
+  const T = v => (v === '' || v == null) ? '<span class="mu">–</span>' : esc(v).replace(/\n/g, '<br>');
+  const D = v => v ? esc(fmtDate(String(v).slice(0,10))) : '<span class="mu">–</span>';
+  const kv = p => `<div style="display:grid;grid-template-columns:170px 1fr;gap:5px 14px;font-size:13px">${p.map(x => `<div style="color:#64748b">${esc(x[0])}</div><div>${x[1]}</div>`).join('')}</div>`;
+  const box = (t,i) => `<div style="border:1px solid #dbe4f3;border-radius:12px;padding:12px 14px;margin:8px 0">${t ? `<div style="font-weight:700;margin-bottom:8px">${t}</div>` : ''}${i}</div>`;
+  const sec = (t,n) => `<h4 style="margin:18px 0 4px;color:#1e3a8a">${esc(t)} <span class="mu" style="font-weight:400">(${n})</span></h4>`;
+  const L = ['Laporan','Pemanggilan I','Pemanggilan II','Pelimpahan'], ix = Math.max(0, L.indexOf(k.proses || 'Laporan'));
+  const alur = L.map((s,i) => `<span class="badge ${i < ix ? 'ok' : i === ix ? (s === 'Pelimpahan' ? 'ok' : 'wr') : ''}" style="${i > ix ? 'opacity:.45' : ''}">${esc(s)}</span>`).join('<span class="mu"> → </span>');
+  const dk = (k.dokumen || []).map(d => `<button type="button" class="btn sm sec" data-doc="${esc(d.id)}">${esc(d.jenis)}</button>`).join(' ') || '<span class="mu">Belum ada dokumen scan.</span>';
+  const body = box('Data Laporan', kv([
+    ['Nomor laporan', T(k.no_laporan)], ['Tanggal laporan', D(k.tgl_laporan)],
+    ['Nama', `<b>${esc(k.nama)}</b>`], ['NIP', T(k.nip)], ['Pangkat / Gol.', T(k.pangkat)],
+    ['Jabatan', T(k.jabatan)], ['Status kepegawaian', T(k.status_peg)], ['Satuan pendidikan', T(k.sekolah)],
+    ['Jenis pelanggaran', T(k.pelanggaran)],
+    ['Proses saat ini', `<span class="badge ${k.proses === 'Pelimpahan' ? 'ok' : 'wr'}">${esc(k.proses || '–')}</span>`],
+    ['Dibuat / diubah', `<span class="mu">${esc(k.dibuat_oleh || '–')} · ${esc(k.diubah_pada || '')}</span>`]
+  ])) + sec('Alur Proses', 1) + box('', alur)
+    + sec('Dokumen scan (bertanda tangan / foto)', (k.dokumen || []).length) + `<div style="margin:6px 0 4px">${dk}</div>`;
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="box" style="background:#fff;color:#0f172a;border-radius:14px;width:96vw;max-width:920px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden"><div class="mh" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #dbe4f3"><b>Pembinaan Disiplin · ${esc(k.nama)}</b><button type="button" class="x" aria-label="Tutup" style="font-size:22px;background:none;border:0;cursor:pointer">×</button></div><div class="mb" style="padding:4px 16px 14px;overflow:auto">${body}</div><div class="mf" style="padding:10px 16px;border-top:1px solid #dbe4f3;text-align:right"><button type="button" class="btn sec" data-c>Tutup</button></div></div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $('.x', m).onclick = close; $('[data-c]', m).onclick = close;
+  m.addEventListener('click', async e => {
+    if (e.target === m) return close();
+    const b = e.target.closest('[data-doc]'); if (!b) return;
+    const w = window.open('', '_blank');
+    try {
+      const f = await api('pdFile', { id: b.dataset.doc }, true), bin = atob(f.b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: f.mime }));
+      if (w) w.location = url; else window.open(url, '_blank');
+    } catch (er) { if (w) w.close(); toast(er.message, 'er'); }
+  });
+}
