@@ -79,7 +79,7 @@ if(GR.tk&&GR.user&&MR.indexOf(GR.user.role)<0)location.replace('index.html');
 async function api(action,p={}){if(!API_URL||API_URL.includes('GANTI'))throw Error('API_URL belum diisi di config.js');let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:GR.tk,...p})})}catch(e){throw Error('Tidak dapat terhubung ke server DIKO.')}
 const j=await r.json();if(!j.ok){if(j.expired){sessionStorage.removeItem('pdtk');location.replace('index.html')}throw Error(j.error||'Terjadi kesalahan')}return j}
 async function logoutDiko(){try{await api('logout')}catch(e){}['pdus','pdtk','pdrf','tk'].forEach(k=>sessionStorage.removeItem(k));location.replace('index.html')}
-function userBox(){const u=GR.user;$('#usr').innerHTML=(u&&GR.tk?`<b>${h(u.nama)}</b> <span class="mode" style="background:#dcfce7;color:#166534">${RL[u.role]||h(u.role)} · terhubung DIKO</span> ${u.role!='admin_mediasi'?'<button class="ghost" onclick="location.href=\'index.html\'">← DIKO</button> ':''}<button class="ghost" onclick="logoutDiko()">Keluar</button> `:'<span class="mode">Mode mandiri · data di browser ini</span> ')+'<button class="ghost" onclick="exp()">⬇ Cadangan</button> <button class="ghost" onclick="$(\'#imp\').click()">⬆ Pulihkan</button>'}
+function userBox(){const u=GR.user;$('#usr').innerHTML=(u&&GR.tk?`<b>${h(u.nama)}</b> <span class="mode" style="background:#dcfce7;color:#166534">${RL[u.role]||h(u.role)} · terhubung DIKO</span> ${u.role!='admin_mediasi'?'<button class="ghost" onclick="location.href=\'index.html\'">← DIKO</button> ':''}<button class="ghost" onclick="loadServer(1)">↻ Muat ulang</button> <button class="ghost" onclick="logoutDiko()">Keluar</button> `:'<span class="mode">Mode mandiri · data di browser ini</span> ')+'<button class="ghost" onclick="exp()">⬇ Cadangan</button> <button class="ghost" onclick="$(\'#imp\').click()">⬆ Pulihkan</button>'}
 const sekNama=n=>(GR.refs.find(x=>String(x.npsn).toUpperCase()==String(n||'').toUpperCase())||{}).nama||'';
 async function loadGuru(){if(!GR.tk)return;const[g,p]=await Promise.allSettled([api('list',{entity:'guru'}),api('list',{entity:'pegawai'})]);
 if(g.status=='fulfilled')GR.rows=g.value.rows||[];else GR.err=g.reason.message;if(p.status=='fulfilled')GR.peg=p.value.rows||[];else GR.errP=p.reason.message;render()}
@@ -96,16 +96,29 @@ function pilihPeg(p,id){const x=GR.peg.find(a=>a.id==id);if(!x)return;$('#'+p+'n
 const hasT=k=>GR.tk?GR.tpl.some(t=>t.jenis==='med_'+k):!!DB.tplF[k];
 async function getTpl(k){return GR.tk?(await api('tplGet',{jenis:'med_'+k})).b64:DB.tplF[k]}
 async function loadTpl(){if(!GR.tk)return;try{GR.tpl=(await api('tplList')).templates||[]}catch(e){GR.tpl=[]}render()}
-let SYN=0;
+let SYN=0;const RT=['pg','md','bap','pl'];
 function synMsg(t,ok){let e=$('#syn');if(!e){e=document.createElement('div');e.id='syn';e.style.cssText='position:fixed;right:14px;bottom:14px;z-index:70;padding:8px 14px;border-radius:99px;font-size:12px;font-weight:700;box-shadow:0 4px 14px #0003';document.body.appendChild(e)}e.textContent=t;e.style.background=ok?'#dcfce7':'#fef3c7';e.style.color=ok?'#166534':'#92400e';clearTimeout(e._t);e._t=setTimeout(()=>e.remove(),ok?3000:8000)}
-async function mdFlush(){if(SYN||!GR.tk||!DB)return;const q=DB.sdel||(DB.sdel=[]),pl=DB.lap.filter(l=>!l.sy),pd=DB.dok.filter(d=>!d.sy&&d.data);if(!pl.length&&!pd.length&&!q.length)return;SYN=1;let ch=0,er='';
-try{for(const x of q.slice()){try{await api('mdDokHapus',{kasus_id:x.lp,jenis:x.j});DB.sdel=DB.sdel.filter(y=>y!==x);ch=1}catch(e){er=er||e.message}}
+async function mdFlush(){if(SYN||!GR.tk||!DB)return;const q=DB.sdel||(DB.sdel=[]),pl=DB.lap.filter(l=>!l.sy),pd=DB.dok.filter(d=>!d.sy&&d.data);const ks=DB.skas||(DB.skas=[]),sr=DB.srek||(DB.srek=[]),pr=RT.some(t=>DB[t].some(x=>!x.sy));if(!pl.length&&!pd.length&&!q.length&&!ks.length&&!sr.length&&!pr)return;SYN=1;let ch=0,er='';
+try{for(const id of ks.slice()){try{await api('mdDelete',{id});DB.skas=DB.skas.filter(y=>y!==id);ch=1}catch(e){er=er||e.message}}
+for(const x of q.slice()){try{await api('mdDokHapus',{kasus_id:x.lp,jenis:x.j});DB.sdel=DB.sdel.filter(y=>y!==x);ch=1}catch(e){er=er||e.message}}
+for(const id of sr.slice()){try{await api('mdRekDelete',{id});DB.srek=DB.srek.filter(y=>y!==id);ch=1}catch(e){er=er||e.message}}
 for(const l of pl){try{await api('mdSync',{kasus:{id:l.id,no:l.no,tgl:l.tgl,nama:l.nama,nip:l.nip,pangkat:l.pangkat,jabatan:l.jabatan,sekolah:l.sekolah,peran:l.peran,pasangan:l.pasangan,instP:l.instP,perkara:l.perkara,pn:l.pn,alasan:l.alasan,status:l.status}});l.sy=1;ch=1}catch(e){er=er||e.message}}
+for(const t of RT)for(const r of DB[t].filter(x=>!x.sy)){if(!(L(r.lp)||{}).sy)continue;
+try{const fs=r.foto||[];for(let i=0;i<fs.length;i++){const m=/^data:([^;]+);base64,(.*)$/.exec(fs[i]);if(m)await api('mdFotoUpload',{rek_id:r.id,idx:i,mime:m[1],file_base64:m[2]})}
+const{foto,sy,fr,...d}=r;await api('mdRekSave',{rek:{id:r.id,lp:r.lp,t,fn:fs.length,data:JSON.stringify(d)}});r.sy=1;ch=1}catch(e){er=er||e.message}}
 for(const d of pd){if(!(L(d.lp)||{}).sy)continue;const m=/^data:([^;]+);base64,(.*)$/.exec(d.data);if(!m){d.sy=1;continue}
 try{await api('mdUpload',{kasus_id:d.lp,jenis:d.jn,file_name:d.nm,mime:m[1],file_base64:m[2]});d.sy=1;delete d.er;ch=1}catch(e){if(/terlalu besar|Format file|Jenis dokumen/.test(e.message)){d.sy=1;d.er=e.message}er=er||e.message}}
 }finally{SYN=0;if(ch)await save();if(er)synMsg('⚠ Sinkron ke DIKO tertunda: '+er,0);else if(ch)synMsg('☁ Tersinkron ke DIKO',1)}}
-async function loadServer(){if(!GR.tk)return;try{const r=await api('mdList');let ch=0;(r.rows||[]).forEach(s=>{if(!DB.lap.find(l=>l.id===s.id)){DB.lap.push({id:s.id,no:s.no_laporan,tgl:s.tgl_laporan,nama:s.nama,nip:s.nip,pangkat:s.pangkat,jabatan:s.jabatan,sekolah:s.sekolah,peran:s.peran,pasangan:s.pasangan,instP:s.instansi_pasangan,perkara:s.no_perkara,pn:s.pengadilan,alasan:s.alasan,status:s.proses||'Laporan',sy:1});ch=1}
-(s.dokumen||[]).forEach(d=>{if(DB.dok.some(x=>x.lp===s.id&&x.jn===d.jenis)||(DB.sdel||[]).some(y=>y.lp===s.id&&y.j===d.jenis))return;DB.dok.push({id:uid(),lp:s.id,jn:d.jenis,nm:d.nama_file,rid:d.id,sy:1});ch=1})});if(ch){await save();render()}}catch(e){}}
+async function loadServer(manual){if(!GR.tk)return;try{const[r,k]=await Promise.all([api('mdList'),api('mdRekList')]);let ch=0;const sid=new Set(),dj={};
+(r.rows||[]).forEach(s=>{sid.add(s.id);dj[s.id]=new Set((s.dokumen||[]).map(d=>d.jenis));
+if(!DB.lap.find(l=>l.id===s.id)){DB.lap.push({id:s.id,no:s.no_laporan,tgl:s.tgl_laporan,nama:s.nama,nip:s.nip,pangkat:s.pangkat,jabatan:s.jabatan,sekolah:s.sekolah,peran:s.peran,pasangan:s.pasangan,instP:s.instansi_pasangan,perkara:s.no_perkara,pn:s.pengadilan,alasan:s.alasan,status:s.proses||'Laporan',sy:1});ch=1}
+else{const l=DB.lap.find(x=>x.id===s.id);if(l.sy&&s.proses&&l.status!==s.proses){l.status=s.proses;ch=1}}
+(s.dokumen||[]).forEach(d=>{if(DB.dok.some(x=>x.lp===s.id&&x.jn===d.jenis)||(DB.sdel||[]).some(y=>y.lp===s.id&&y.j===d.jenis))return;DB.dok.push({id:uid(),lp:s.id,jn:d.jenis,nm:d.nama_file,rid:d.id,sy:1});ch=1})});
+let n=DB.lap.length;DB.lap=DB.lap.filter(l=>!l.sy||sid.has(l.id));if(DB.lap.length!=n)ch=1;
+n=DB.dok.length;DB.dok=DB.dok.filter(x=>!x.sy||(dj[x.lp]&&dj[x.lp].has(x.jn)));if(DB.dok.length!=n)ch=1;
+const rid=new Set();(k.rows||[]).forEach(x=>{rid.add(x.id);if(!DB[x.jenis]||DB[x.jenis].some(a=>a.id===x.id))return;let d;try{d=JSON.parse(x.data)}catch(e){return}d.id=x.id;d.lp=x.kasus_id;d.sy=1;d.foto=[];d.fr=(x.foto||[]).map(f=>f.id);DB[x.jenis].push(d);ch=1});
+RT.forEach(t=>{const c=DB[t].length;DB[t]=DB[t].filter(a=>!a.sy||rid.has(a.id));if(DB[t].length!=c)ch=1});
+if(ch)await save();if(ch||manual)render();if(manual)synMsg('✔ Data dimuat ulang dari server',1)}catch(e){if(manual)alert(e.message)}}
 const MD_OK=j=>['Panggilan I','Panggilan II','BA Mediasi I','BA Mediasi II','BAP Penggugat','BAP Tergugat','Pelimpahan'].indexOf(j)>=0;
 /* ===== penyimpanan: seluruh data di IndexedDB ===== */
 const idb=()=>new Promise((res,rej)=>{const q=indexedDB.open('med_diko',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
@@ -124,7 +137,9 @@ const penO=()=>DB.pen.map(x=>[x.id,(x.an?x.an+' ':'')+x.jab+(x.nama?' — '+x.na
 const pen=id=>DB.pen.find(x=>x.id==id)||DB.pen.find(x=>x.id==DB.penDef)||DB.pen[0];
 const pg=(s,b)=>`<p class="sub">${s}</p>${b}`;
 const lst=(a,f)=>a.length?a.map(f).join(''):'<div class="empty">Belum ada data.</div>';
-const row=(t,s,k,id,pr,ex='')=>`<div class="row"><div><b>${h(t)}</b>${ex}<small>${h(s)}</small></div><div><button class="ghost" onclick="${pr}('${id}')">Pratinjau</button><button class="ghost red" onclick="del('${k}','${id}')">Hapus</button></div></div>`;
+const tkOf=(k,id)=>k=='pg'?'panggil':k=='pl'?'limpah':k=='md'?'m'+DB.md.find(a=>a.id==id).n:(DB.bap.find(a=>a.id==id).peran=='Penggugat'?'bapP':'bapT');
+const wBtn=(k,id)=>hasT(tkOf(k,id))?`<button class="ghost" onclick="wdRow('${k}','${id}')">⬇ Word</button>`:'';
+const row=(t,s,k,id,pr,ex='')=>`<div class="row"><div><b>${h(t)}</b>${ex}<small>${h(s)}</small></div><div><button class="ghost" onclick="${pr}('${id}')">Pratinjau</button>${wBtn(k,id)}<button class="ghost red" onclick="del('${k}','${id}')">Hapus</button></div></div>`;
 const petugas=()=>['pw','s1','s2'].map((p,i)=>`<div style="background:#f8fafc;border:1px solid var(--ln);border-radius:10px;padding:10px;margin-bottom:10px">${pegBox(p)}<div class="r2">${inp(p+'n',['Mediator/Pemeriksa','Saksi I','Saksi II'][i],DB[p].n)}${inp(p+'j','Jabatan',DB[p].j)}</div>${inp(p+'p','NIP',DB[p].p)}</div>`).join('');
 const getPet=()=>{const o={};['pw','s1','s2'].forEach(p=>{o[p]={n:g(p+'n'),j:g(p+'j'),p:g(p+'p')};DB[p]=o[p]});return o};
 const fotoBox=(rec)=>`<div class="dz"><b style="font-size:12px">📷 Foto Dokumentasi (${(rec.foto||[]).length})</b><input type="file" accept="image/*" multiple onchange="addFoto(this)"><div class="ph" id="fph">${(rec.foto||[]).map((u,i)=>`<div><img src="${u}"><button class="red" onclick="FT.splice(${i},1);rf()">×</button></div>`).join('')}</div></div>`;
@@ -158,13 +173,21 @@ const MT='application/vnd.openxmlformats-officedocument.wordprocessingml.documen
 async function mk(k,m){const b64=await getTpl(k);const z=new PizZip(b64,{base64:true});const d=new docxtemplater(z,{delimiters:{start:'{{',end:'}}'},paragraphLoop:true,linebreaks:true,nullGetter:()=>'…'});
 try{d.render(m)}catch(e){const er=e.properties&&e.properties.errors;throw Error('Template error: '+(er?er.map(x=>x.properties.explanation||x.message).join('; '):e.message))}
 return d.getZip().generate({type:'blob',mimeType:MT})}
-async function show(k,r,m,nm){PV={k,r,m,nm};$('#pvt').textContent=nm;$('#pv').hidden=false;const b=$('#pvb'),dx=hasT(k);$('#pvw').hidden=!dx;
+async function loadFoto(r){if(!r||!r.fr||(r.foto&&r.foto.length>=r.fr.length))return;r.foto=r.foto||[];try{for(let i=r.foto.length;i<r.fr.length;i++){const f=await api('mdFotoFile',{id:r.fr[i]});r.foto.push('data:'+f.mime+';base64,'+f.b64)}}catch(e){}}
+async function show(k,r,m,nm){if(r&&r.fr)await loadFoto(r);PV={k,r,m,nm};$('#pvt').textContent=nm;$('#pv').hidden=false;const b=$('#pvb'),dx=hasT(k);$('#pvw').hidden=!dx;
 if(dx){b.innerHTML='<div class="empty">Menyiapkan pratinjau…</div>';try{if(typeof docx==='undefined')throw Error('Pustaka pratinjau gagal dimuat (cek internet).');PV.blob=await mk(k,m);b.innerHTML='';await docx.renderAsync(PV.blob,b)}catch(e){b.innerHTML='<div class="empty">Gagal: '+h(e.message)+'<br>Perbaiki template Word atau hapus agar memakai template teks.</div>'}}
 else b.innerHTML='<div class="paper">'+fallback(k,r,m)+'</div>'}
 const wd=()=>{if(!PV||!PV.blob)return;const a=document.createElement('a');a.href=URL.createObjectURL(PV.blob);a.download=PV.nm+'.docx';a.click()};
 const pvClose=()=>{$('#pv').hidden=true;$('#pvb').innerHTML='';PV=null};
 function pvPrint(){if(!PV)return;$('#print').innerHTML=PV.blob?'<style>@page{size:auto;margin:0}#print .docx-wrapper{background:none!important;padding:0!important}#print section.docx{box-shadow:none!important;margin:0!important}</style>'+$('#pvb').innerHTML:fallback(PV.k,PV.r,PV.m);setTimeout(print,250)}
 addEventListener('keydown',e=>{if(e.key=='Escape'&&PV)pvClose()});
+async function wdRow(k,id){let t,r,m,nm;
+if(k=='lap'){r=L(id);t='lap';m=V.lap(r);nm='Laporan - '+r.nama}
+else if(k=='pg'){r=DB.pg.find(a=>a.id==id);t='panggil';m=V.panggil(r);nm=`Pemanggilan ${r.ke} - ${L(r.lp).nama}`}
+else if(k=='md'){r=DB.md.find(a=>a.id==id);t='m'+r.n;m=V.med(r);nm=`Mediasi ${r.n} - ${L(r.lp).nama}`}
+else if(k=='bap'){r=DB.bap.find(a=>a.id==id);t=r.peran=='Penggugat'?'bapP':'bapT';m=V.bap(r);nm=`BAP ${r.peran} - ${r.nm}`}
+else{r=DB.pl.find(a=>a.id==id);t='limpah';m=V.limpah(r);nm=`Pelimpahan - ${L(r.lp).nama}`}
+try{const b=await mk(t,m),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nm+'.docx';a.click()}catch(e){alert('Gagal mengunduh: '+e.message)}}
 const prLap=id=>{const r=L(id);show('lap',r,V.lap(r),'Laporan - '+r.nama)};
 const prPg=id=>{const r=DB.pg.find(a=>a.id==id);show('panggil',r,V.panggil(r),`Pemanggilan ${r.ke} - ${L(r.lp).nama}`)};
 const prMd=id=>{const r=DB.md.find(a=>a.id==id);show('m'+r.n,r,V.med(r),`Mediasi ${r.n} - ${L(r.lp).nama}`)};
@@ -178,7 +201,7 @@ const bapPage=p=>{const l=L(sl),asn=l.peran==p,q=QL(p);return pg(`Pemeriksaan ${
 <section class="card"><h2>Tersimpan</h2>${lst(DB.bap.filter(x=>x.peran==p),r=>row('BAP – '+r.nm,hari(r.ht),'bap',r.id,'prBap'))}</section></div>`)};
 const P={
 lap(){const x=DB.lap.find(a=>a.id==ed)||{};return pg('Awal proses: laporan → pemanggilan → mediasi I → mediasi II → BAP → pelimpahan.',`<div class="grid"><section class="card"><h2>${ed?'Ubah':'Input'} Laporan Masuk</h2>${gpick()}${inp('no','Nomor laporan',x.no)}${inp('tg','Tanggal laporan',x.tgl||today,'date')}${inp('nm','Nama ASN',x.nama)}<div class="r2">${inp('nip','NIP',x.nip)}${inp('pk','Pangkat/Gol.',x.pangkat)}</div>${inp('jb','Jabatan',x.jabatan)}${inp('sk','Satuan pendidikan',x.sekolah)}<div class="r2">${sel('pr','Kedudukan ASN',['Penggugat','Tergugat'],x.peran||'Penggugat')}${sel('stp','Proses',ST,x.status||ST[0])}</div>${inp('pas','Nama pasangan',x.pasangan)}${inp('ip','Instansi/pekerjaan pasangan',x.instP)}<div class="r2">${inp('prk','No. perkara',x.perkara)}${inp('pn','Pengadilan',x.pn||'Pengadilan Agama Sampit')}</div>${ta('al','Alasan / uraian singkat',x.alasan)}${inp('pp','Pelapor',x.pelapor)}<div class="act"><button onclick="saveLap()">Simpan</button>${ed?'<button class="ghost" onclick="ed=null;render()">Batal</button>':''}</div></section>
-<section class="card"><h2>Daftar Laporan (${DB.lap.length})</h2>${lst(DB.lap,x=>`<div class="row"><div><b>${h(x.nama)}</b> <span class="b ${x.status=='Pelimpahan'?'ok':'w'}">${x.status}</span><small>${x.peran} · ${tgl(x.tgl)} · ${h(x.sekolah)}</small></div><div><button class="ghost" onclick="prLap('${x.id}')">Cetak</button><button class="ghost" onclick="ed='${x.id}';render()">Ubah</button><button class="ghost red" onclick="del('lap','${x.id}')">Hapus</button></div></div>`)}</section></div>`)},
+<section class="card"><h2>Daftar Laporan (${DB.lap.length})</h2>${lst(DB.lap,x=>`<div class="row"><div><b>${h(x.nama)}</b> <span class="b ${x.status=='Pelimpahan'?'ok':'w'}">${x.status}</span><small>${x.peran} · ${tgl(x.tgl)} · ${h(x.sekolah)}</small></div><div><button class="ghost" onclick="prLap('${x.id}')">Pratinjau</button>${hasT('lap')?`<button class="ghost" onclick="wdRow('lap','${x.id}')">⬇ Word</button>`:''}<button class="ghost" onclick="ed='${x.id}';render()">Ubah</button><button class="ghost red" onclick="del('lap','${x.id}')">Hapus</button></div></div>`)}</section></div>`)},
 pg(){return pg('Surat pemanggilan untuk mediasi (I atau II).',`<div class="grid"><section class="card"><h2>Input Pemanggilan</h2>${sel('lp','Laporan',lapO(),'')}${sel('ke','Pemanggilan mediasi ke',['I','II'],'I')}${inp('no','Nomor surat','800.1.6.2/        /DISDIK-5/2026')}${inp('ts','Tanggal surat',today,'date')}${inp('ht','Hari/tanggal menghadap','','date')}<div class="r2">${inp('jm','Pukul','09.00 WIB')}${inp('tm','Tempat','Ruang Bidang Pembinaan Ketenagaan')}</div>${sel('sg','Penandatangan',penO(),DB.penDef)}<button onclick="savePg()">Simpan</button></section><section class="card"><h2>Tersimpan</h2>${lst(DB.pg,r=>row(`Pemanggilan ${r.ke} – ${L(r.lp).nama}`,`${r.no} · ${hari(r.ht)}`,'pg',r.id,'prPg'))}</section></div>`)},
 m1:()=>mdPage(1),m2:()=>mdPage(2),bp:()=>bapPage('Penggugat'),bt:()=>bapPage('Tergugat'),
 pl(){return pg('Pelimpahan berkas hasil mediasi.',`<div class="grid"><section class="card"><h2>Input Pelimpahan</h2>${sel('lp','Laporan',lapO(),'')}${inp('no','Nomor surat')}${inp('ts','Tanggal surat',today,'date')}${inp('lamp','Lampiran','1 (satu) berkas')}${inp('kpd','Kepada','')}${sel('hs','Hasil mediasi akhir',['Gagal','Berhasil (rukun kembali)'],'Gagal')}${sel('sg','Penandatangan',penO(),DB.penDef)}<button onclick="savePl()">Simpan</button></section><section class="card"><h2>Tersimpan</h2>${lst(DB.pl,r=>row('Pelimpahan – '+L(r.lp).nama,`${r.no} · ${tgl(r.ts)}`,'pl',r.id,'prPl'))}</section></div>`)},
@@ -191,7 +214,7 @@ return pg('Unggah hasil scan/foto bertanda tangan (PDF atau gambar, maks. 500 KB
 const M=[['lap','Laporan Masuk','📥'],['pg','Pemanggilan','👤'],['m1','Mediasi I','🤝'],['m2','Mediasi II','🤝'],['bp','BAP Penggugat','📄'],['bt','BAP Tergugat','📄'],['pl','Pelimpahan','📤'],['tp','Template Dokumen','🗂️'],['ttd','Penandatangan','⚙️'],['dok','Dokumen Scan','📁']];
 const TT={lap:'Laporan Masuk',pg:'Pemanggilan',m1:'Mediasi I',m2:'Mediasi II',bp:'BAP Penggugat',bt:'BAP Tergugat',pl:'Pelimpahan',tp:'Template Dokumen',ttd:'Penandatangan Surat Dinas',dok:'Dokumen Scan'};
 /* ===== aksi simpan ===== */
-const adv=(id,s)=>{const l=L(id);if(l.id&&ST.indexOf(s)>ST.indexOf(l.status))l.status=s};
+const adv=(id,s)=>{const l=L(id);if(l.id&&ST.indexOf(s)>ST.indexOf(l.status)){l.status=s;l.sy=0}};
 const need=()=>g('lp')||(alert('Pilih laporan terlebih dahulu.'),0);
 async function commit(){if(await save()){FT=[];render();setTimeout(mdFlush,0)}}
 function saveLap(){if(!g('nm')||!g('pr'))return alert('Nama ASN wajib diisi.');const x={id:ed||uid(),no:g('no'),tgl:g('tg'),nama:g('nm'),nip:g('nip'),pangkat:g('pk'),jabatan:g('jb'),sekolah:g('sk'),peran:g('pr'),status:g('stp'),pasangan:g('pas'),instP:g('ip'),perkara:g('prk'),pn:g('pn'),alasan:g('al'),pelapor:g('pp'),sy:0};ed?DB.lap[DB.lap.findIndex(a=>a.id==ed)]=x:DB.lap.push(x);ed=null;commit()}
@@ -201,7 +224,7 @@ function saveBap(p){const lp=need();if(!lp)return;const q=QL(p);DB.bap.push({id:
 function savePl(){const lp=need();if(!lp)return;DB.pl.push({id:uid(),lp,no:g('no'),ts:g('ts'),lamp:g('lamp'),kpd:g('kpd'),hasil:g('hs'),sg:g('sg')});adv(lp,'Pelimpahan');commit()}
 function savePen(){const x={id:pEd||uid(),an:g('pta').trim(),jab:g('ptj').trim(),nama:g('ptn').trim(),nip:g('ptp').trim(),pangkat:g('ptk').trim()};if(!x.jab||!x.nama)return alert('Jabatan dan nama wajib diisi.');pEd?DB.pen[DB.pen.findIndex(a=>a.id==pEd)]=x:DB.pen.push(x);pEd=null;commit()}
 function delPen(id){if(DB.pen.length<2)return alert('Minimal satu penandatangan.');if(!confirm('Hapus penandatangan?'))return;DB.pen=DB.pen.filter(a=>a.id!=id);if(!DB.pen.some(a=>a.id==DB.penDef))DB.penDef=DB.pen[0].id;commit()}
-function del(k,id){if(!confirm('Hapus data ini?'))return;if(k=='dok'){const d=DB.dok.find(a=>a.id==id);if(d&&d.sy&&MD_OK(d.jn))(DB.sdel=DB.sdel||[]).push({lp:d.lp,j:d.jn})}DB[k]=DB[k].filter(a=>a.id!=id);if(k=='lap')['pg','md','bap','pl','dok'].forEach(x=>DB[x]=DB[x].filter(a=>a.lp!=id));commit()}
+function del(k,id){if(!confirm('Hapus data ini?'))return;if(k=='lap'&&L(id).sy)(DB.skas=DB.skas||[]).push(id);if(RT.indexOf(k)>=0){const d=DB[k].find(a=>a.id==id);if(d&&d.sy)(DB.srek=DB.srek||[]).push(id)}if(k=='dok'){const d=DB.dok.find(a=>a.id==id);if(d&&d.sy&&MD_OK(d.jn))(DB.sdel=DB.sdel||[]).push({lp:d.lp,j:d.jn})}DB[k]=DB[k].filter(a=>a.id!=id);if(k=='lap')['pg','md','bap','pl','dok'].forEach(x=>DB[x]=DB[x].filter(a=>a.lp!=id));commit()}
 function upTpl(i){const f=i.files[0];if(!f)return;if(f.size>1e6)return alert('Maksimal 1 MB.');const r=new FileReader();r.onload=async()=>{const b=r.result.split(',')[1];try{if(GR.tk){await api('tplUpload',{jenis:'med_'+tk,file_base64:b,nama:f.name});await loadTpl();alert('Template tersimpan di server.')}else{DB.tplF[tk]=b;(DB.tplN=DB.tplN||{})[tk]=f.name;commit()}}catch(e){alert(e.message)}};r.readAsDataURL(f)}
 async function delTpl(){if(!confirm('Hapus template Word?'))return;try{if(GR.tk){await api('tplDelete',{jenis:'med_'+tk});await loadTpl()}else{delete DB.tplF[tk];commit()}}catch(e){alert(e.message)}}
 /* ===== dokumen scan ===== */
@@ -228,5 +251,5 @@ $('#nav').innerHTML=M.map(([a,t,ic],i)=>`<a href="#${a}" class="${a==k?'on':''}"
 $('#htl').textContent=$('#hb').textContent=TT[k];$('#hico').textContent=m[2];$('#yr').textContent=new Date().getFullYear();userBox();$('#main').innerHTML=P[k]();scrollTo(0,0)}
 [['lg1','logo-kotim.png'],['lg2','logo-disdik.png']].forEach(([i,s])=>{const e=$('#'+i);e.src=s;e.onerror=()=>e.style.display='none'});
 addEventListener('hashchange',()=>{sl='';ed=null;pEd=null;FT=[];render()});
-(async()=>{try{DB=await idbGet('db')}catch(e){}DB={...defDB(),...(DB||{})};DB.tpl={...D,...DB.tpl};render();if(GR.tk){loadGuru();loadTpl();loadServer()}setTimeout(mdFlush,500)})();
+(async()=>{try{DB=await idbGet('db')}catch(e){}DB={...defDB(),...(DB||{})};DB.tpl={...D,...DB.tpl};render();if(GR.tk){loadGuru();loadTpl();await loadServer()}setTimeout(mdFlush,300)})();
 </script></body></html>
