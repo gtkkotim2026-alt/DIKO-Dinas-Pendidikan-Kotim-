@@ -397,6 +397,7 @@ async function route() {
     else if (id === 'portal_guru') await pagePortalGuru();
     else if (id === 'tentang') await pageTentang();
     else if (id === 'disiplin') await pagePembinaan();
+    else if (id === 'mediasi' && S.user.role !== 'guru') await pageMediasi();
     else if (id === 'modul_mediasi') { goMediasi({ token: S.token, user: S.user, refs: S.refs }, true); return; }
     else if (id === 'modul_mutasi') await pageEntity('mutasi');
     else if (id === 'portal_sekolah') await pagePortalSekolah();
@@ -2786,6 +2787,46 @@ async function pagePembinaan() {
       try { await api('pdDelete', { id: d.dataset.del }, true); toast('Data dihapus', 'ok'); pagePembinaan(); }
       catch (er) { toast(er.message, 'er'); }
     }
+  };
+}
+
+/* ---------- Mediasi Perceraian (hanya baca; proses dikerjakan di Modul Mediasi) ---------- */
+async function pageMediasi() {
+  $('#ttl').textContent = 'Mediasi Perceraian';
+  $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
+  const r = await api('mdList', {}, true);
+  const rows = r.rows || [];
+  const JN = ['Panggilan I', 'Panggilan II', 'BA Mediasi I', 'BA Mediasi II', 'BAP Penggugat', 'BAP Tergugat', 'Pelimpahan'];
+  const LBL = { 'Panggilan I': 'Pemanggilan I', 'Panggilan II': 'Pemanggilan II', 'BA Mediasi I': 'Mediasi I', 'BA Mediasi II': 'Mediasi II', 'BAP Penggugat': 'BAP Penggugat', 'BAP Tergugat': 'BAP Tergugat', 'Pelimpahan': 'Pelimpahan' };
+  const dok = k => {
+    const b = JN.map(j => (k.dokumen || []).find(d => d.jenis === j)).filter(Boolean)
+      .map(d => `<button class="btn sm sec" data-doc="${esc(d.id)}">${esc(LBL[d.jenis] || d.jenis)}</button>`).join(' ');
+    return b || '<span class="mu">Belum ada dokumen</span>';
+  };
+  const proses = s => `<span class="badge ${s === 'Pelimpahan' ? 'ok' : 'wr'}">${esc(s || '–')}</span>`;
+  $('#view').innerHTML = `<div class="card">
+    <div class="tools"><input id="mq" type="search" placeholder="Cari nama / NIP / sekolah / pasangan…"><div class="sp"></div>
+      <span class="mu">${rows.length} orang · hanya baca (diproses di Modul Mediasi)</span></div>
+    <div id="mtbl"></div></div>`;
+  const draw = () => {
+    const q = ($('#mq').value || '').toLowerCase();
+    const list = rows.filter(k => !q || (k.nama + ' ' + k.nip + ' ' + k.sekolah + ' ' + k.pasangan + ' ' + k.no_perkara).toLowerCase().includes(q));
+    $('#mtbl').innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>Satuan Pendidikan</th><th>Kedudukan</th><th>Pasangan</th><th>No. Perkara</th><th>Proses</th><th>Dokumen</th></tr></thead><tbody>
+      ${list.map((k, i) => `<tr><td>${i + 1}</td><td><b>${esc(k.nama)}</b><br><span class="mu">${esc(k.nip || 'tanpa NIP')}</span></td><td>${esc(k.sekolah || '–')}</td><td>${esc(k.peran || '–')}</td><td>${esc(k.pasangan || '–')}</td><td>${esc(k.no_perkara || '–')}</td><td>${proses(k.proses)}</td><td class="act" style="text-align:left;min-width:260px">${dok(k)}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">Belum ada data mediasi perceraian.</div>';
+  };
+  $('#mq').oninput = draw; draw();
+  $('#view').onclick = async e => {
+    const b = e.target.closest('[data-doc]');
+    if (!b) return;
+    const w = window.open('', '_blank');
+    try {
+      const f = await api('mdFile', { id: b.dataset.doc }, true);
+      const bin = atob(f.b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: f.mime }));
+      if (w) w.location = url; else window.open(url, '_blank');
+    } catch (er) { if (w) w.close(); toast(er.message, 'er'); }
   };
 }
 
