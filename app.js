@@ -9,6 +9,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const ROLE = { superadmin: 'Super Admin', admin_dinas: 'Admin Dinas', pimpinan: 'Pimpinan', guru: 'Guru', sekolah: 'Sekolah', admin_pembinaan: 'Admin Pembinaan', admin_mediasi: 'Admin Mediasi', admin_mutasi: 'Admin Mutasi' };
+const RO = () => !!S.user && S.user.role === 'pimpinan';   // Pimpinan: hanya lihat
+const READ_OK = new Set(['bootstrap','login','logout','changePassword','requestOtp','resetPassword','list','listSK','refs','analisis','userStats','listPeriode','listPengawas','listWilayah','listRiwayatGuru','getPenandatangan','pdList','pdFile','mdList','mdFile','mdDetail','mdFotoFile','cari']);
 const isAdm = () => !!S.user && ['superadmin', 'admin_dinas'].includes(S.user.role);
 const COL = { TK: '#f79009', SD: '#1b5fc4', SMP: '#12805c' };
 const MENU = [
@@ -90,6 +92,7 @@ const CACHE_TTL = 180000; // 90 detik
 
 async function api(action, payload = {}, skipCache = false) {
   if (!CFG.API_URL || CFG.API_URL.indexOf('GANTI') >= 0) throw new Error('API_URL belum diisi di config.js');
+  if (RO() && !READ_OK.has(action)) throw new Error('Akun Pimpinan hanya dapat melihat data.');
 
   // Cache hanya untuk aksi list yang aman
   const cacheable = (action === 'list' || action === 'listSK' || action === 'refs');
@@ -375,6 +378,7 @@ function init(r) {
   const role = S.user.role;
   const menus = new Set(S.user.menus || []);   // dari server (matriks akses di Code.gs)
   if (UPD_IDS.some(k => S.schema[k])) menus.add('update_data');   // menu update manual: tampil bila peran punya akses data guru/pegawai
+  if (RO()) { menus.delete('sinkron_dapodik'); menus.delete('update_data'); }
   const allowed = id => menus.has(id) || (role === 'guru' && (id === 'mutasi' || id === 'mediasi'));  // layanan di dalam Modul Guru
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="nav-ico">${i.ico || '•'}</span><span class="nav-label">${esc(i.t)}</span></a>`;
   $('#nav').innerHTML = MENU.map(m => {
@@ -997,7 +1001,7 @@ async function pageSK(id) {
     <div class="tools">
       <div class="sp"></div>
       <button class="btn sec" id="cetakSK">Cetak Laporan</button>
-      <button class="btn" id="addSK">+ Input SK Baru</button>
+      ${RO() ? '' : '<button class="btn" id="addSK">+ Input SK Baru</button>'}
     </div>
     ${skList.length ? `<div class="tw"><table><thead><tr>
       <th>No</th><th>${id === 'sk_plt' ? 'Nama Plt. Kepala Sekolah' : 'Nama Kepala Sekolah'}</th><th>${id === 'sk_plt' ? 'Sekolah yang Dipimpin' : 'Sekolah Penugasan'}</th><th>Nomor SK</th><th>Tanggal SK</th><th>TMT SK</th><th>Status</th><th>Aksi</th>
@@ -1011,10 +1015,10 @@ async function pageSK(id) {
       <td>${esc((r.tmt||'').toString().slice(0,10))}</td>
       <td><span class="badge ${r.file_name ? 'ok' : 'wr'}">${r.file_name ? 'Dokumen Ada' : 'Belum Upload'}</span></td>
       <td class="act">
-        ${r.file_name ? '' : `<button class="btn sm" data-upload="${esc(r.id)}">Upload SK</button>`}
+        ${r.file_name || RO() ? '' : `<button class="btn sm" data-upload="${esc(r.id)}">Upload SK</button>`}
         ${r.file_name ? `<button class="btn sm sec" data-view="${esc(r.id)}">Lihat SK</button>` : ''}
-        <button class="btn sm sec" data-edit="${esc(r.id)}">Ubah</button>
-        <button class="btn sm dan" data-del="${esc(r.id)}">Hapus</button>
+        ${RO() ? '' : `<button class="btn sm sec" data-edit="${esc(r.id)}">Ubah</button>
+        <button class="btn sm dan" data-del="${esc(r.id)}">Hapus</button>`}
       </td>
     </tr>`).join('')}
     </tbody></table></div>` : '<div class="empty">Belum ada dokumen SK yang diinput untuk jenis ini.</div>'}
@@ -1022,7 +1026,7 @@ async function pageSK(id) {
   $('#view').innerHTML = html;
   addSearchPrint('#view', '#view table');
 
-  $('#addSK').onclick = () => openSKForm(id, null);
+  if ($('#addSK')) $('#addSK').onclick = () => openSKForm(id, null);
   $('#cetakSK').onclick = () => cetakLaporanSK(id, skList);
   $('#view').onclick = async e => {
     const up = e.target.closest('[data-upload]');
@@ -1412,9 +1416,10 @@ async function pagePenandatangan() {
       <div><label>NIP</label><input id="pt_nip" value="${esc(data.nip||'')}" required></div>
       <div><label>Pangkat / Golongan</label><input id="pt_pangkat" value="${esc(data.pangkat||'')}" required></div>
     </div>
-    <div style="margin-top:12px"><button class="btn" id="savePT">Simpan</button></div>
+    ${RO() ? '' : '<div style="margin-top:12px"><button class="btn" id="savePT">Simpan</button></div>'}
   </div>`;
-  $('#savePT').onclick = async () => {
+  if (RO()) $$('#view input').forEach(i => i.disabled = true);
+  if ($('#savePT')) $('#savePT').onclick = async () => {
     await api('savePenandatangan', {
       nama: $('#pt_nama').value,
       nip: $('#pt_nip').value,
@@ -1625,7 +1630,7 @@ async function pagePeriodeKepsek() {
       <td>${esc(r.periode4||'–')}</td>
       <td>${esc(r.keterangan||'–')}</td>
       <td>${r.link_sk ? `<a class="btn sm sec" href="${esc(r.link_sk)}" target="_blank">Lihat SK</a>` : '–'}</td>
-      <td><button class="btn sm sec" data-edit-periode="${esc(r.id)}">Edit</button></td>
+      <td>${RO() ? '' : `<button class="btn sm sec" data-edit-periode="${esc(r.id)}">Edit</button>`}</td>
     </tr>`).join('')}
     </tbody></table></div>` : '<div class="empty">Belum ada data. Gunakan Impor Excel atau Tambah.</div>'}
   </div>`;
@@ -1857,7 +1862,7 @@ async function pageEntity(id) {
   const flts = ent.fields.filter(f => f.flt && f.t === 'select');
   $('#view').innerHTML = `<div id="extra"></div><div class="card"><div class="tools"><input id="q" type="search" placeholder="Cari…">
     ${flts.map(f => `<select data-f="${f.k}"><option value="">Semua ${esc(f.l)}</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select>`).join('')}
-    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}${id === 'guru' ? '<button class="btn sec" id="xjn">⬇ Excel Sekolah per Jenjang</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
+    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp && !RO() ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}${id === 'guru' ? '<button class="btn sec" id="xjn">⬇ Excel Sekolah per Jenjang</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') && !RO() ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
   $('#q').oninput = e => { V.q = e.target.value; V.page = 1; drawTable(); };
   $$('[data-f]').forEach(s => s.onchange = () => { V.flt[s.dataset.f] = s.value; V.page = 1; drawTable(); });
   $('#exp').onclick = exportCSV;
@@ -1882,7 +1887,7 @@ function filtered() {
   });
 }
 function drawTable() {
-  const ent = V.ent, list = filtered(), can = o => ent.ops.includes(o);
+  const ent = V.ent, list = filtered(), can = o => !RO() && ent.ops.includes(o);
   if (V.id === 'rombel') {
     $('#extra').innerHTML = '<div class="card mu" style="margin-bottom:12px">Ringkasan jumlah rombel per sekolah (hanya negeri yang dihitung untuk kebutuhan guru). Impor mendukung format 1 baris per sekolah dengan kolom <b>Jumlah Rombel</b>.</div>';
     // Aggregate by npsn + tahun_ajaran
@@ -1956,7 +1961,7 @@ function drawTable() {
       <td>${esc(r.nip||'–')}</td>
       <td>${esc(r.jabatan||'–')}</td>
       <td>${cell({t:'select'}, r.status)}</td>
-      <td class="act">${waBtn(r)} <button class="btn sm sec" data-a="view" data-id="${esc(r.id)}">Detail</button> <button class="btn sm sec" data-a="edit" data-id="${esc(r.id)}">Ubah</button></td>
+      <td class="act">${waBtn(r)} <button class="btn sm sec" data-a="view" data-id="${esc(r.id)}">Detail</button> ${RO() ? '' : `<button class="btn sm sec" data-a="edit" data-id="${esc(r.id)}">Ubah</button>`}</td>
     </tr>`).join('')}
     </tbody></table></div>
     <div class="pager"><span>${list.length} pegawai</span><button class="btn sm sec" data-a="prev"${V.page <= 1 ? ' disabled' : ''}>‹</button><span>${V.page} / ${pages}</span><button class="btn sm sec" data-a="next"${V.page >= pages ? ' disabled' : ''}>›</button></div>`
@@ -1976,13 +1981,13 @@ function drawTable() {
     if (V.id === 'sekolah') {
       a += `<button class="btn sm" data-a="guru-sekolah" data-npsn="${esc(r.npsn)}">Daftar Guru</button> `;
     }
-    if (V.id === 'mediasi') {
+    if (V.id === 'mediasi' && !RO()) {
       a += `<button class="btn sm" data-a="undangan" data-id="${esc(r.id)}">Undangan</button> `;
       a += `<button class="btn sm" data-a="ba" data-id="${esc(r.id)}">BA Mediasi</button> `;
       a += `<button class="btn sm sec" data-a="pernyataan" data-id="${esc(r.id)}">Pernyataan Gagal</button> `;
       a += `<button class="btn sm" data-a="pelimpahan" data-id="${esc(r.id)}">Pelimpahan</button> `;
     }
-    if (V.id === 'pendaftaran' && r.status === 'Menunggu') a += `<button class="btn sm" data-a="ok" data-id="${esc(r.id)}">Setujui</button> <button class="btn sm sec" data-a="no" data-id="${esc(r.id)}">Tolak</button> `;
+    if (V.id === 'pendaftaran' && r.status === 'Menunggu' && !RO()) a += `<button class="btn sm" data-a="ok" data-id="${esc(r.id)}">Setujui</button> <button class="btn sm sec" data-a="no" data-id="${esc(r.id)}">Tolak</button> `;
     if (can('update')) a += `<button class="btn sm sec" data-a="edit" data-id="${esc(r.id)}">Ubah</button> `;
     if (can('delete')) a += `<button class="btn sm dan" data-a="del" data-id="${esc(r.id)}">Hapus</button>`;
     return a;
@@ -1996,6 +2001,7 @@ function drawTable() {
 async function onTblClick(e) {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
+  if (RO() && ['edit','del','ok','no','undangan','ba','pernyataan','pelimpahan'].includes(a)) return;
   if (a === 'prev') { V.page--; return drawTable(); }
   if (a === 'next') { V.page++; return drawTable(); }
   if (a === 'rombel-detail') {
@@ -2004,7 +2010,7 @@ async function onTblClick(e) {
     const detailRows = V.rows.filter(r => r.npsn === npsn && (r.tahun_ajaran || '') === tahun);
     const html = detailRows.length ? `<div class="tw" style="max-height:400px"><table><thead><tr><th>Nama Rombel</th><th>Tingkat</th><th>Jumlah Siswa</th><th></th></tr></thead><tbody>
       ${detailRows.map(r => `<tr><td>${esc(r.nama_rombel || '–')}</td><td>${esc(r.tingkat || '–')}</td><td>${esc(r.jumlah_siswa || '–')}</td>
-      <td class="act"><button class="btn sm sec" data-a="view" data-id="${esc(r.id)}">Detail</button> <button class="btn sm sec" data-a="edit" data-id="${esc(r.id)}">Ubah</button> <button class="btn sm dan" data-a="del" data-id="${esc(r.id)}">Hapus</button></td></tr>`).join('')}
+      <td class="act"><button class="btn sm sec" data-a="view" data-id="${esc(r.id)}">Detail</button> ${RO() ? '' : `<button class="btn sm sec" data-a="edit" data-id="${esc(r.id)}">Ubah</button> <button class="btn sm dan" data-a="del" data-id="${esc(r.id)}">Hapus</button>`}</td></tr>`).join('')}
     </tbody></table></div>` : '<div class="empty">Tidak ada rombel.</div>';
     modal('Detail Rombel — ' + esc(refName(npsn) || npsn), html, async () => {}, { ok: 'Tutup', cancel: 'Batal' });
     return;
@@ -2516,7 +2522,7 @@ async function pageLokasi() {
     $('#ltbl').innerHTML = list.length ? `<div class="tw" style="max-height:360px"><table><thead><tr><th>Sekolah</th><th>Jenjang</th><th>Kecamatan</th><th>Koordinat</th><th></th></tr></thead><tbody>${list.map(r => {
       const ok = isFinite(parseFloat(r.lat)) && isFinite(parseFloat(r.lng)) && r.lat !== '' && r.lng !== '';
       return `<tr><td>${esc(r.nama)}</td><td>${cell({ t: 'select' }, r.jenjang)}</td><td>${esc(r.kecamatan)}</td><td>${ok ? esc(r.lat + ', ' + r.lng) : '<span class="mu">belum diisi</span>'}</td>
-      <td class="act">${ok ? `<a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(r.lat + ',' + r.lng)}">Google Maps</a> ` : ''}${ent.ops.includes('update') ? `<button class="btn sm sec" data-id="${esc(r.id)}">Ubah lokasi</button>` : ''}</td></tr>`;
+      <td class="act">${ok ? `<a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(r.lat + ',' + r.lng)}">Google Maps</a> ` : ''}${ent.ops.includes('update') && !RO() ? `<button class="btn sm sec" data-id="${esc(r.id)}">Ubah lokasi</button>` : ''}</td></tr>`;
     }).join('')}</tbody></table></div>` : '<div class="empty">Tidak ada sekolah negeri yang cocok. Pastikan kolom Status Sekolah di Data Sekolah sudah terisi \"Negeri\".</div>';
   };
   $('#q').oninput = draw; $('#jf').onchange = draw;
@@ -2561,7 +2567,7 @@ async function pageRiwayatGuru() {
         <input type="search" id="rq" placeholder="Cari nama / NIP…" style="max-width:240px">
         <select id="rj"><option value="">Semua Jenis</option>${jenisOpts.filter(Boolean).map(j => `<option>${esc(j)}</option>`).join('')}</select>
         <div class="sp"></div>
-        <button class="btn sec" id="deteksiHilang">Deteksi Guru Hilang</button>
+        ${RO() ? '' : '<button class="btn sec" id="deteksiHilang">Deteksi Guru Hilang</button>'}
         <button class="btn sec" id="exportR">Export CSV</button>
       </div>
       <div class="tw" id="rtbl">
@@ -2577,7 +2583,7 @@ async function pageRiwayatGuru() {
           <td>${esc(x.sekolah_tujuan||'–')}</td>
           <td>${esc(x.mapel_lama||'–')} → ${esc(x.mapel_baru||'–')}</td>
           <td style="max-width:220px;white-space:normal">${esc(x.keterangan||'')}</td>
-          <td class="act"><button class="btn sm sec" data-edit="${esc(x.id)}">Ubah Keterangan</button></td>
+          <td class="act">${RO() ? '' : `<button class="btn sm sec" data-edit="${esc(x.id)}">Ubah Keterangan</button>`}</td>
         </tr>`).join('')}
         </tbody></table>` : '<div class="empty">Belum ada riwayat perubahan.</div>'}
       </div>
@@ -2596,7 +2602,7 @@ async function pageRiwayatGuru() {
     $('#rq').oninput = filter;
     $('#rj').onchange = filter;
 
-    $('#deteksiHilang').onclick = async () => {
+    if ($('#deteksiHilang')) $('#deteksiHilang').onclick = async () => {
       const bulan = prompt('Bulan Dapodik (contoh: 11 atau November):');
       if (!bulan) return;
       const tahun = prompt('Tahun Dapodik (contoh: 2026):');
@@ -2750,7 +2756,7 @@ async function pagePembinaan() {
   $('#ttl').textContent = 'Pembinaan Disiplin';
   $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
   const r = await api('pdList', {}, true);
-  const rows = r.rows || [], canDel = !!r.bisa_hapus;
+  const rows = r.rows || [], canDel = !!r.bisa_hapus && !RO();
   const JN = ['Pemanggilan I', 'Pemanggilan II', 'BAP', 'Pelimpahan'];
   const LBL = { 'Pemanggilan I': 'Surat Pemanggilan I', 'Pemanggilan II': 'Surat Pemanggilan II', 'BAP': 'BAP', 'Pelimpahan': 'Surat Pelimpahan' };
   const dok = k => {
@@ -3148,7 +3154,7 @@ function cetakPelimpahan(r) {
 async function pagePembinaan() {
   $('#ttl').textContent = 'Pembinaan Disiplin';
   $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
-  const r = await api('pdList', {}, true), rows = r.rows || [], canDel = !!r.bisa_hapus;
+  const r = await api('pdList', {}, true), rows = r.rows || [], canDel = !!r.bisa_hapus && !RO();
   const JN = ['Pemanggilan I','Pemanggilan II','BAP','Pernyataan','Pelimpahan'].concat(Array.from({length:9},(_,i)=>'Dokumentasi '+(i+1)));
   const LBL = { 'Pernyataan': 'Surat Pernyataan' };
   const dok = k => JN.map(j => (k.dokumen || []).find(d => d.jenis === j)).filter(Boolean)
