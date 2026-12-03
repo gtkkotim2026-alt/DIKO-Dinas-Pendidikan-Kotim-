@@ -58,6 +58,11 @@ button.ghost{background:#eaf1ff;color:var(--ac);padding:6px 12px;font-size:12px;
 .tw{overflow:auto}.dt{width:100%;border-collapse:collapse;min-width:1000px;font-size:13px}.dt th{background:#eaf1ff;color:#1e3a8a;text-align:left;padding:11px 12px;font-size:12px}.dt td{padding:11px 12px;border-bottom:1px solid var(--ln);vertical-align:middle}.dt small{display:block;color:var(--mu)}.dc{display:flex;flex-direction:column;gap:5px;align-items:flex-start}.dc div{display:flex;gap:5px}
 @media(max-width:860px){body{display:block}aside{position:static;width:auto;height:auto}nav{display:flex;overflow:auto;gap:4px;padding:6px 10px}nav a{white-space:nowrap;margin:0}nav .gp{display:none}.tag,nav a i{display:none}.top,main,.hero,footer{padding-left:14px;padding-right:14px}.grid,.r2,.g2{grid-template-columns:1fr}.hero h1{font-size:22px}.sb{grid-template-columns:110px 1fr 26px}}
 @media print{body>*:not(#print){display:none!important}#print{display:block;font:12pt 'Times New Roman',serif;color:#000}@page{size:A4;margin:18mm 20mm}}
+
+.stabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px;padding:5px;background:#fff;border:1px solid var(--ln);border-radius:14px;width:fit-content;max-width:100%}
+.stabs button{background:transparent;color:var(--mu);box-shadow:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:10px}
+.stabs button:hover{background:#eaf1ff;color:var(--ac)}
+.stabs button.on{background:linear-gradient(90deg,#1d6bff,#3b86ff);color:#fff;box-shadow:0 4px 12px #1d6bff44}
 </style>
 <script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.4/dist/pizzip.min.js"></script><script src="https://cdn.jsdelivr.net/npm/docxtemplater@3.37.11/build/docxtemplater.js"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js"></script><script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 </head><body>
@@ -312,7 +317,7 @@ const prPl=id=>{const r=DB.pl.find(a=>a.id==id);show('limpah',r,V.limpah(r),`Pel
 const spB=r=>isOK(r.hasil)?`<button class="ghost" onclick="prSp('${r.id}','spd')">Pernyataan Damai</button>`:`<button class="ghost" onclick="prSp('${r.id}','spc')">Pernyataan Sepakat Cerai</button><button class="ghost" onclick="prSp('${r.id}','spt')">Pernyataan Tidak Sepakat</button>`;
 /* ===== navigasi & status halaman ===== */
 let ed=null,sl='',pEd=null,tk='lap',LS='',FS='',MN=null,KEEP='';
-const go=(hs,id)=>{KEEP=id||sl;if(location.hash=='#'+hs){sl=KEEP;KEEP='';render()}else location.hash=hs};
+const go=(hs,id)=>{const al=ALIAS[hs];if(al){TB[al[0]]=al[1];hs=al[0]}else if(SUB[hs])TB[hs]=SUB[hs][0][0];KEEP=id||sl;if(location.hash=='#'+hs){sl=KEEP;KEEP='';render()}else location.hash=hs};
 const selLap=`onchange="sl=this.value;render()"`;
 const pickL=(extra='')=>sel('lp','Laporan',lapO(),sl,selLap);
 const needL=`<div class="empty">Pilih laporan terlebih dahulu.</div>`;
@@ -400,8 +405,19 @@ return it}
 function monDetail(l){const s=status(l),bt=batas(l),nd=DJ.filter(j=>dokOf(l.id,j)).length;
 return pg('Riwayat penanganan perkara.',`<div class="grid"><section class="card"><h2>${h(l.nama)}</h2><table class="kv"><tr><td>No. Registrasi</td><td>${h(l.no)}</td></tr><tr><td>Status</td><td><span class="b ${stB(s)}">${s}</span></td></tr><tr><td>Kedudukan ASN</td><td>${l.peran}</td></tr><tr><td>NIP / Jabatan</td><td>${h(l.nip)||'-'} / ${h(l.jabatan)||'-'}</td></tr><tr><td>Unit kerja</td><td>${h(l.sekolah)||'-'}</td></tr><tr><td>Pasangan</td><td>${h(l.pasangan)||'-'}</td></tr><tr><td>No. perkara</td><td>${h(l.perkara)||'-'} ${l.pn?'('+h(l.pn)+')':''}</td></tr><tr><td>Dokumen arsip</td><td>${nd}/${DJ.length} berkas</td></tr>${bt?`<tr><td>Batas pemberitahuan atasan</td><td>${tgl(bt)}</td></tr>`:''}</table><div class="act" style="margin-top:14px"><button class="ghost" onclick="MN=null;render()">← Kembali</button><button class="ghost" onclick="ed='${l.id}';go('lap')">Ubah data</button><button class="ghost" onclick="go('dok','${l.id}')">Arsip</button></div></section>
 <section class="card"><h2>Riwayat Penanganan</h2><div class="tl">${tlItems(l).map(x=>`<div class="it ${x.ok?'':'no'}"><b>${h(x.t)}</b><small>${h(x.d)}</small>${x.b?`<div>${x.b}</div>`:''}</div>`).join('')}</div></section></div>`)}
-const M=[['g','Penanganan'],['dash','Dashboard Mediasi','📊'],['lap','Registrasi Laporan','📥'],['vf','Verifikasi Berkas','✅'],['dpg','Data Penggugat','🙍'],['dtg','Data Tergugat','🙎'],['pg','Surat Pemanggilan','✉️'],['bp','BAP Penggugat','📄'],['bt','BAP Tergugat','📄'],['ag','Agenda Mediasi','🤝'],['hs','Hasil Mediasi','🏁'],['tel','Telaahan & Rekomendasi','📝'],['pl','Surat Pelimpahan','📤'],['dok','Arsip Dokumen','📁'],['mon','Monitoring Perkara','🔎'],['g','Pengaturan'],['tp','Template Dokumen','🗂️'],['ttd','Penandatangan','⚙️'],['hk','Landasan Hukum','⚖️']];
-const TT={dash:'Dashboard Mediasi',lap:'Registrasi Laporan',vf:'Verifikasi Berkas',dpg:'Data Penggugat',dtg:'Data Tergugat',pg:'Surat Pemanggilan',bp:'BAP Penggugat',bt:'BAP Tergugat',ag:'Agenda Mediasi',hs:'Hasil Mediasi',tel:'Telaahan dan Rekomendasi',pl:'Surat Pelimpahan',dok:'Arsip Dokumen',mon:'Monitoring Perkara',tp:'Template Dokumen',ttd:'Penandatangan Surat Dinas',hk:'Landasan Hukum'};
+const M=[['g','Penanganan'],['dash','Dashboard Mediasi','📊'],['lap','Registrasi Laporan','📥'],['pg','Surat Panggilan','✉️'],['bap','BAP Klarifikasi','📄'],['med','BAP Mediasi & Hasil','🤝'],['pl','Surat Pelimpahan','📤'],['dok','Arsip Dokumen','📁'],['mon','Monitoring Perkara','🔎'],['g','Pengaturan'],['tp','Template Dokumen','🗂️'],['ttd','Penandatangan','⚙️'],['hk','Landasan Hukum','⚖️']];
+/* Menu ringkas: tiap menu bisa punya sub-tab. Kunci halaman lama (vf, dpg, dtg, bp, bt, ag, hs, tel) tetap hidup sebagai sub-tab,
+   sehingga semua tombol/tautan lama (go('bp'), go('ag'), dst.) tetap berfungsi. */
+const SUB={lap:[['lap','Registrasi Laporan'],['dpg','Data Penggugat'],['dtg','Data Tergugat'],['vf','Verifikasi Berkas']],
+bap:[['bp','BAP Penggugat'],['bt','BAP Tergugat']],
+med:[['ag','Pelaksanaan & BAP Mediasi'],['hs','Hasil Mediasi & Surat Pernyataan']],
+pl:[['pl','Surat Pelimpahan'],['tel','Telaahan & Rekomendasi']]};
+const ALIAS={vf:['lap','vf'],dpg:['lap','dpg'],dtg:['lap','dtg'],bp:['bap','bp'],bt:['bap','bt'],ag:['med','ag'],hs:['med','hs'],tel:['pl','tel']};
+const TB={};
+const tabNow=k=>SUB[k]?(SUB[k].some(x=>x[0]==TB[k])?TB[k]:SUB[k][0][0]):k;
+const tabBar=k=>SUB[k]?`<div class="stabs">${SUB[k].map(([t,l])=>`<button type="button" class="${t==tabNow(k)?'on':''}" onclick="TB['${k}']='${t}';FT=[];render()">${l}</button>`).join('')}</div>`:'';
+function resolveKey(){let k=location.hash.slice(1);const a=ALIAS[k];if(a){TB[a[0]]=a[1];history.replaceState(null,'','#'+a[0]);k=a[0]}return(P[k]||SUB[k])?k:'dash'}
+const TT={dash:'Dashboard Mediasi',lap:'Registrasi Laporan',pg:'Surat Panggilan',bap:'BAP Klarifikasi',med:'BAP Mediasi & Hasil Mediasi',pl:'Surat Pelimpahan',dok:'Arsip Dokumen',mon:'Monitoring Perkara',tp:'Template Dokumen',ttd:'Penandatangan Surat Dinas',hk:'Landasan Hukum'};
 /* ===== aksi simpan ===== */
 const need=()=>g('lp')||(alert('Pilih laporan terlebih dahulu.'),0);
 async function commit(){if(await save()){FT=[];render();kick()}}
@@ -439,9 +455,9 @@ const u=URL.createObjectURL(new Blob([await out.save()],{type:'application/pdf'}
 /* ===== cadangan ===== */
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB)],{type:'application/json'}));a.download='mediasi-'+today+'.json';a.click()}
 function imp(i){const f=i.files[0];if(!f||!confirm('Data saat ini akan diganti. Lanjutkan?'))return;const r=new FileReader();r.onload=async()=>{try{DB=JSON.parse(r.result);migrate();await save();render()}catch(e){alert('File tidak valid.')}};r.readAsText(f)}
-function render(){userBox();const k=P[location.hash.slice(1)]?location.hash.slice(1):'dash',m=M.find(x=>x[0]==k);
+function render(){userBox();const k=resolveKey(),m=M.find(x=>x[0]==k),sub=tabNow(k);
 $('#nav').innerHTML=M.map(([a,t,ic],i)=>a=='g'?`<div class="gp">${t}</div>`:`<a href="#${a}" class="${a==k?'on':''}"><span class="ic">${ic}</span>${t}</a>`).join('');
-$('#htl').textContent=$('#hb').textContent=TT[k];$('#hico').textContent=m[2];$('#yr').textContent=new Date().getFullYear();$('#main').innerHTML=P[k]();scrollTo(0,0)}
+$('#htl').textContent=TT[k];$('#hb').textContent=TT[k]+(SUB[k]?' › '+SUB[k].find(x=>x[0]==sub)[1]:'');$('#hico').textContent=m[2];$('#yr').textContent=new Date().getFullYear();$('#main').innerHTML=tabBar(k)+P[sub]();scrollTo(0,0)}
 [['lg1','logo-kotim.png'],['lg2','logo-disdik.png']].forEach(([i,s])=>{const e=$('#'+i);e.src=s;e.onerror=()=>e.style.display='none'});
 addEventListener('hashchange',()=>{sl=KEEP;KEEP='';if(!ed||location.hash!='#lap')ed=location.hash=='#lap'?ed:null;pEd=null;FT=[];LS='';FS='';if(location.hash!='#mon')MN=null;render()});
 (async()=>{try{DB=await idbGet('db')}catch(e){}migrate();render();if(GR.tk){loadGuru();loadTpl();await loadServer()}setTimeout(mdFlush,300)})();
