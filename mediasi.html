@@ -63,6 +63,24 @@ button.ghost{background:#eaf1ff;color:var(--ac);padding:6px 12px;font-size:12px;
 .stabs button{background:transparent;color:var(--mu);box-shadow:none;padding:8px 14px;font-size:13px;font-weight:600;border-radius:10px}
 .stabs button:hover{background:#eaf1ff;color:var(--ac)}
 .stabs button.on{background:linear-gradient(90deg,#1d6bff,#3b86ff);color:#fff;box-shadow:0 4px 12px #1d6bff44}
+
+/* Registrasi Laporan: formulir di kiri, daftar laporan di kanan (tetap terlihat saat formulir di-scroll) */
+.grid.reg{grid-template-columns:minmax(0,1.45fr) minmax(340px,1fr)}
+.reglist{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
+.reglist .srch{position:sticky;top:-20px;background:#fff;padding:8px 0;margin:-8px 0 4px;z-index:2}
+.reglist .row{flex-direction:column;align-items:stretch;gap:8px;padding:12px 0}
+.reglist .row>div:last-child{justify-content:flex-start}
+.reglist .row small{margin-top:2px}
+@media(max-width:1180px){.grid.reg{grid-template-columns:1fr}.reglist{position:static;max-height:none}}
+
+/* BAP adaptif */
+.bq label{margin-bottom:6px}.bq .qh{display:block;font-weight:650;color:#1f2d46;margin-bottom:5px;line-height:1.45}.bq .qn{color:var(--ac)}
+.bq.fu{margin-left:18px;border-left-color:#f59e0b;background:#fffbeb;border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px}
+.bq.silang{border-left-color:#7c3aed;background:#faf7ff;border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px}
+.bq.cus{border-left-color:#059669}
+.bg{font-style:normal;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;background:#fef3c7;color:#92400e;margin-right:6px;vertical-align:1px}.bg.bs{background:#ede9fe;color:#5b21b6}.bg.bc{background:#d1fae5;color:#065f46}
+.qi{width:calc(100% - 44px);display:inline-block;padding:6px 8px;font-weight:500}
+.bqinfo{background:#f0f9ff;border:1px solid #bae6fd;color:#075985;border-radius:10px;padding:10px 12px;margin:12px 0;font-size:12.5px;line-height:1.5}
 </style>
 <script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.4/dist/pizzip.min.js"></script><script src="https://cdn.jsdelivr.net/npm/docxtemplater@3.37.11/build/docxtemplater.js"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js"></script><script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 </head><body>
@@ -342,7 +360,7 @@ return pg('Ringkasan seluruh perkara mediasi perceraian. Seluruh angka dihitung 
 <div class="grid g2"><section class="card"><h2>Status Perkara</h2>${STAT.map(s=>`<div class="sb"><span>${s}</span><div><i style="width:${cnt(s)/mx*100}%"></i></div><b>${cnt(s)}</b></div>`).join('')}</section>
 <section class="card"><h2>Agenda Mediasi Terdekat</h2>${lst(jad,r=>`<div class="row"><div><b>${h(L(r.lp).nama)}</b><small>${hari(r.ht)} · ${h(r.jm)} · ${h(r.tm)}</small></div><div><button class="ghost" onclick="go('ag','${r.lp}')">Catat mediasi</button></div></div>`)}<h2 style="margin-top:18px">Laporan Terbaru</h2>${lst(DB.lap.slice(-5).reverse(),x=>`<div class="row"><div><b>${h(x.nama)}</b> <span class="b ${stB(status(x))}">${status(x)}</span><small>${h(x.no)} · ${tgl(x.tgl)}</small></div><div><button class="ghost" onclick="MN='${x.id}';go('mon')">Detail</button></div></div>`)}<div class="act" style="margin-top:12px"><button onclick="go('lap')">+ Registrasi Laporan</button></div></section></div>`)},
 lap(){const x=DB.lap.find(a=>a.id==ed)||{},no=x.no||nextReg(today);
-return pg('Registrasi laporan dengan nomor registrasi otomatis. Alur: registrasi → verifikasi → pemanggilan → BAP → mediasi → telaahan → pelimpahan.',`<section class="card one"><h2>${ed?'Ubah':'Input'} Registrasi Laporan</h2>${gpick()}
+return pg('Registrasi laporan dengan nomor registrasi otomatis. Alur: registrasi → verifikasi → pemanggilan → BAP → mediasi → telaahan → pelimpahan.',`<div class="grid reg"><section class="card"><h2>${ed?'Ubah':'Input'} Registrasi Laporan</h2>${gpick()}
 <div class="r2">${inp('no','Nomor registrasi (otomatis, dapat diubah)',no)}${inp('tg','Tanggal laporan',x.tgl||today,'date')}</div>
 ${sec('A. IDENTITAS PELAPOR (ASN)')}<div class="r2">${inp('nm','Nama lengkap',x.nama)}${inp('nip','NIP',x.nip)}${inp('pk','Pangkat/Golongan',x.pangkat)}${inp('jb','Jabatan',x.jabatan)}${inp('sk','Unit kerja / sekolah',x.sekolah)}${inp('kc','Kecamatan',x.kec)}${inp('hp','Nomor HP/WA',x.hp)}${sel('kp','Status kepegawaian',['PNS','CPNS','PPPK','Lainnya'],x.kepeg||'PNS')}</div>
 ${sec('B. IDENTITAS PASANGAN')}<div class="r2">${inp('pas','Nama lengkap pasangan',x.pasangan)}${inp('nik','NIK (jika diperlukan)',x.nik)}${inp('kj','Pekerjaan',x.kerjaP)}${inp('ip','Instansi / tempat kerja',x.instP)}${inp('ap','Alamat',x.almP)}${inp('hpp','Nomor HP',x.hpP)}${sel('kpp','Status kepegawaian pasangan',['Non-ASN','ASN'],x.kepP||'Non-ASN')}</div>
@@ -350,7 +368,7 @@ ${sec('C. INFORMASI PERKAWINAN')}<div class="r2">${inp('tn','Tanggal perkawinan'
 ${sec('D. INFORMASI PERKARA')}<div class="r2">${sel('pr','Kedudukan ASN',['Penggugat','Tergugat'],x.peran||'Penggugat')}${inp('pj','Pihak yang mengajukan perceraian',x.pengaju||'')}${inp('tm','Tanggal mulai terjadi permasalahan',x.tglMasalah,'date')}${inp('tg2','Tanggal ASN menerima gugatan (khusus Tergugat)',x.tgG,'date')}${sel('pb','Sudah pernah dilakukan pembinaan?',['Belum pernah','Sudah pernah'],x.pembinaan||'Belum pernah')}${sel('dp','Perkara sudah didaftarkan ke pengadilan?',['Belum','Sudah'],x.didaftar||'Belum')}${inp('prk','Nomor perkara pengadilan (jika ada)',x.perkara)}${inp('pn','Pengadilan',x.pn||'Pengadilan Agama Sampit')}</div>
 ${ta('al','Alasan perceraian',x.alasan,2)}${ta('kr','Kronologi permasalahan',x.kronologi,4)}${ta('dd','Dokumen pendukung yang dilampirkan',x.dokDuk,2)}${inp('pp','Nama pelapor / penerima laporan',x.pelapor)}
 <div class="act"><button onclick="saveLap()">Simpan</button>${ed?'<button class="ghost" onclick="ed=null;render()">Batal</button>':''}</div></section>
-<section class="card one"><h2>Daftar Laporan (${DB.lap.length})</h2><div class="srch"><input placeholder="Cari nama / nomor registrasi / NIP / sekolah…" value="${h(LS)}" oninput="fl(this.value)"></div><div id="ll">${lapList()}</div></section>`)},
+<section class="card reglist"><h2>Daftar Laporan (${DB.lap.length})</h2><div class="srch"><input placeholder="Cari nama / nomor registrasi / NIP / sekolah…" value="${h(LS)}" oninput="fl(this.value)"></div><div id="ll">${lapList()}</div></section></div>`)},
 vf(){const l=L(sl),f=l.vf||{};
 return pg('Periksa kelengkapan dokumen persyaratan, status kepegawaian, dan kewenangan penanganan sebelum pemanggilan.',`<div class="grid"><section class="card"><h2>Verifikasi Berkas</h2>${pickL()}${l.id?sumL(l)+(batas(l)?`<div class="info warn">ASN berkedudukan sebagai tergugat: pemberitahuan kepada atasan paling lambat 6 hari kerja setelah menerima gugatan → <b>${tgl(batas(l))}</b> (libur nasional belum dihitung).</div>`:'')+VFI.map((t,i)=>chk('v'+i,t,f[i])).join('')+`<div class="r2">${inp('vt','Tanggal verifikasi',l.vtgl||today,'date')}${sel('vh','Hasil verifikasi',['Lengkap','Perlu kelengkapan tambahan'],l.vok?'Lengkap':'Perlu kelengkapan tambahan')}</div>${ta('vc','Catatan verifikasi',l.vcat,3)}<button onclick="saveVf()">Simpan Verifikasi</button>`:needL}</section>
 <section class="card"><h2>Status Verifikasi</h2>${lst(DB.lap,x=>`<div class="row"><div><b>${h(x.nama)}</b> <span class="b ${x.vok?'ok':x.vf?'w':''}">${x.vok?'Lengkap':x.vf?'Perlu kelengkapan':'Belum diverifikasi'}</span><small>${h(x.no)} · ${x.peran}</small></div><div><button class="ghost" onclick="sl='${x.id}';render()">Verifikasi</button></div></div>`)}</section></div>`)},
@@ -386,9 +404,156 @@ return pg(`Identitas ${p.toLowerCase()}, riwayat pemanggilan, dan hasil pemeriks
 <section class="card"><h2>Pemanggilan &amp; Pemeriksaan</h2>${l.id?lst(byL('pg',id).filter(x=>(x.pihak||l.peran)==p),r=>row(`Pemanggilan ${r.ke} (${r.acara||'Mediasi'})`,`${r.no} · ${hari(r.ht)}`,'pg',r.id,'prPg'))+'<div style="height:10px"></div>'+lst(byL('bap',id).filter(x=>x.peran==p),r=>row('BAP – '+r.nm,hari(r.ht),'bap',r.id,'prBap')):'<div class="empty">—</div>'}</section></div>`)}
 /* ----- BAP ----- */
 const qf=(id,v)=>{$('#'+id).value=v};
-function bapPage(p){const l=L(sl),asn=l.peran==p,S=BQ[p];let i=0;
-return pg(`Pemeriksaan ${p}: 35 pertanyaan terstruktur, petugas mengisi jawaban langsung saat ASN memenuhi panggilan.`,`<div class="info">BAP ini adalah pemeriksaan administrasi dan klarifikasi internal Dinas, bukan BAP penyidikan pidana. Catat jawaban sesuai keterangan masing-masing pihak; periksa penggugat dan tergugat secara terpisah.</div><div class="grid"><section class="card"><h2>Input BAP ${p}</h2>${pickL()}${l.id?`<div class="r2">${inp('bn','Nama yang diperiksa',asn?l.nama:l.pasangan)}${inp('bi','NIP (bila ASN)',asn?l.nip:'')}</div>${inp('bk','Instansi / pekerjaan',asn?l.sekolah:l.instP)}<div class="r2">${inp('ht','Hari/tanggal pemeriksaan',today,'date')}${inp('tm','Tempat','Ruang Bidang Pembinaan Ketenagaan')}</div>${petugas()}${sel('sg','Penandatangan',penO(),DB.penDef)}${S.map(([b,qs])=>sec(b.toUpperCase())+qs.map(q=>{const n=i++;return`<div class="qa">${ta('a'+n,`${n+1}. ${h(q)}`,'',2)}<div class="qb"><button type="button" class="ghost" onclick="qf('a${n}','Ya')">Ya</button><button type="button" class="ghost" onclick="qf('a${n}','Tidak')">Tidak</button></div></div>`}).join('')).join('')}${fotoBox({foto:FT})}<button onclick="saveBap('${p}')">Simpan BAP ${p}</button>`:needL}</section>
-<section class="card"><h2>Tersimpan</h2>${lst(DB.bap.filter(x=>x.peran==p),r=>row('BAP – '+r.nm,hari(r.ht),'bap',r.id,'prBap'))}</section></div>`)}
+/* ----- BAP adaptif -----
+   Pertanyaan disusun otomatis dari: (1) data registrasi (jabatan, anak, tempat tinggal, tanggal gugatan),
+   (2) keterangan pihak lain yang sudah tercatat (pertanyaan silang), dan (3) jawaban yang sedang diisi (pertanyaan lanjutan).
+   Aturan tetap (bukan AI eksternal): hasilnya konsisten, dapat diperiksa, dan data tidak keluar dari aplikasi.
+   Semua pertanyaan dapat diubah, dihapus, atau ditambah petugas; hasilnya tersimpan di r.qa seperti biasa sehingga cetak/Word tidak berubah. */
+const jabCat=j=>{j=(j||'').toLowerCase();if(!j.trim())return'';if(/kepala (sekolah|sd|smp|tk|paud)|kepsek|plt\.? kepala sekolah/.test(j))return'kepsek';if(/pengawas/.test(j))return'pengawas';if(/tata usaha|operator|pustakawan|laboran|kependidikan|tendik|penjaga|staf|pelaksana|administrasi|bendahara|pegawai/.test(j))return'tendik';if(/guru|pamong belajar|instruktur/.test(j))return'guru';return'lain'};
+const bcut=(s,n=240)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s};
+const byes=a=>/^\s*(ya|sudah|telah)\b/i.test(a||''),bno=a=>/^\s*(tidak|belum)\b/i.test(a||'');
+const BNEG=/(tidak|belum|bukan|tanpa|tak)\s+((pernah|ada|terjadi|mengalami|melakukan|ditemukan|merasa|masalah|permasalahan|unsur|tindakan|riwayat|hubungan|kasus|persoalan)\s+)*$/;
+const bkw=(a,re)=>{const s=String(a||'').toLowerCase(),g=new RegExp(re.source,'g');let m;while((m=g.exec(s)))if(!BNEG.test(s.slice(Math.max(0,m.index-30),m.index)))return true;return false};
+let BAPC=null;
+
+function bapCtx(l,p){const asn=l.peran==p,o=p=='Penggugat'?'Tergugat':'Penggugat',jab=asn?(l.jabatan||''):(l.kerjaP||''),ins=asn?(l.sekolah||''):(l.instP||''),aA=asn||l.kepP=='ASN',an=(l.anak===''||l.anak==null||isNaN(+l.anak))?null:+l.anak;
+return{l,p,o,asn,aA,jab,ins,cat:aA?jabCat(jab):'',anak:an,usia:l.usiaAnak||'',nama:asn?l.nama:l.pasangan,lawan:(asn?l.pasangan:l.nama)||'pasangan'}}
+
+/* bagian khusus jabatan / pekerjaan */
+function bapRole(c){const{l,p,asn,aA,jab,ins,cat}=c,bt=batas(l),dj=jab?jab+(ins?' pada '+ins:''):ins,it=[],sb=jab?`Sebagai ${dj}, apakah`:'Apakah';
+if(!aA){
+ it.push([jab?`Saat ini Saudara bekerja sebagai ${dj}. Apakah pekerjaan tersebut memberi penghasilan yang tetap?`:'Apa pekerjaan atau kegiatan Saudara saat ini, dan apakah memberi penghasilan yang tetap?']);
+ it.push(['Apakah penghasilan tersebut mencukupi kebutuhan keluarga, dan apakah pekerjaan memengaruhi waktu bersama keluarga?']);
+ it.push(['Apakah Saudara mengetahui bahwa pasangan Saudara adalah ASN yang terikat ketentuan disiplin dan tata cara izin perceraian?']);
+ return{t:'Pekerjaan dan kondisi ekonomi',it}}
+if(asn&&p=='Tergugat')it.push([`Menurut data registrasi, gugatan diterima pada ${l.tgG?tgl(l.tgG):'tanggal yang belum dicatat'}${bt?' (batas pemberitahuan kepada atasan: '+tgl(bt)+')':''}. Apakah Saudara sudah memberitahukan adanya gugatan ini kepada atasan langsung?`,'atasan']);
+else if(asn)it.push(['Apakah Saudara sudah menyampaikan permohonan izin perceraian secara berjenjang kepada atasan langsung, dan apa pertimbangan atau tanggapan atasan?','atasan']);
+const ab=['Apakah Saudara pernah tidak hadir atau meninggalkan tugas pada jam kerja karena permasalahan ini? Berapa kali kira-kira, dan bagaimana tugas Saudara dilaksanakan pada saat itu?','absen'];
+if(cat=='kepsek')it.push([`${sb} permasalahan rumah tangga ini berpengaruh terhadap pelaksanaan tugas memimpin dan mengelola satuan pendidikan? Jelaskan.`,'tugas'],ab,['Apakah permasalahan ini telah diketahui warga sekolah (guru, tenaga kependidikan, komite), dan adakah dampaknya terhadap suasana kerja?'],['Apakah pengawas pembina telah mengetahui permasalahan ini, dan apa tanggapannya?'],['Bagaimana Saudara menjaga keteladanan dan kewibawaan sebagai pimpinan satuan pendidikan selama proses ini berlangsung?']);
+else if(cat=='guru')it.push([`${sb} permasalahan rumah tangga ini mempengaruhi pelaksanaan tugas mengajar dan pembelajaran di kelas? Jelaskan.`,'tugas'],ab,['Apakah Kepala Sekolah telah mengetahui permasalahan ini, dan apa tanggapannya?'],['Apakah permasalahan ini pernah berdampak pada peserta didik atau hubungan dengan rekan kerja di sekolah?']);
+else if(cat=='tendik')it.push([`${sb} permasalahan rumah tangga ini mempengaruhi pelaksanaan tugas administrasi dan pelayanan yang Saudara emban? Jelaskan.`,'tugas'],ab,['Apakah Kepala Sekolah atau atasan langsung telah mengetahui permasalahan ini, dan apa tanggapannya?'],['Apakah permasalahan ini berdampak pada hubungan kerja dengan rekan di tempat tugas?']);
+else if(cat=='pengawas')it.push([`${sb} permasalahan rumah tangga ini mempengaruhi pelaksanaan tugas kepengawasan dan pembinaan sekolah binaan? Jelaskan.`,'tugas'],['Apakah Saudara pernah menunda atau meninggalkan jadwal supervisi/pembinaan sekolah binaan karena permasalahan ini?','absen'],['Apakah atasan langsung telah mengetahui permasalahan ini, dan apa tanggapannya?'],['Bagaimana Saudara menjaga keteladanan sebagai pembina satuan pendidikan selama proses ini berlangsung?']);
+else it.push([`${sb} permasalahan rumah tangga ini mempengaruhi pelaksanaan tugas dan tanggung jawab jabatan Saudara? Jelaskan.`,'tugas'],ab,['Apakah atasan langsung telah mengetahui permasalahan ini, dan apa tanggapannya?']);
+return{t:'Pelaksanaan tugas dan jabatan'+(jab?' ('+jab+')':''),it}}
+
+/* pertanyaan silang: menyambung keterangan pihak lain (BAP yang sudah ada, atau laporan registrasi) */
+function bapCross(c){const{l,p,o,lawan}=c,ob=lastOf('bap',l.id,x=>x.peran==o),it=[],ok=a=>a&&a.trim()&&!/^\s*(tidak|belum|-)(\s|$|\.|,)/i.test(a);
+const get=(t,re)=>{if(!ob)return'';const x=(ob.qa||[]).find(y=>y.t?y.t==t:re.test(y.q));return x?x.a:''};
+const Q=(a,tg,f)=>{if(!ok(a))return;const d=(ob.qa||[]).filter(y=>y.k=='fu'&&y.g==tg&&ok(y.a)).map(y=>bcut(y.a,120)).join('; '),m=/^\s*(ya|sudah|telah)[\s.,!]*$/i.test(a)?'':bcut(a),q=[m,d].filter(Boolean).join(' — ');it.push([f(q?`“${q}”`:'(tanpa rincian pada BAP)'),'silang'])};
+if(ob){
+ Q(get('alasan',/alasan utama/),'x',a=>`${lawan} menerangkan bahwa alasan mengajukan perceraian adalah: ${a}. Apa tanggapan Saudara terhadap keterangan tersebut?`);
+ Q(get('penyebab',/penyebab utama/),'x',a=>`${lawan} menerangkan bahwa penyebab utama permasalahan adalah: ${a}. Apa tanggapan Saudara?`);
+ Q(get('kekerasan',/kekerasan/),'kdrt',a=>`${lawan} menerangkan adanya kekerasan/pertengkaran: ${a}. Apakah Saudara membenarkan? Jika tidak, bagian mana yang tidak sesuai?`);
+ Q(get('pihak3',/pihak ketiga/),'pihak3',a=>`${lawan} menerangkan hal terkait pihak ketiga: ${a}. Bagaimana tanggapan Saudara?`);
+ Q(get('pisah',/meninggalkan/),'pisah',a=>`${lawan} menerangkan hal terkait pisah rumah/meninggalkan tempat tinggal: ${a}. Apakah benar demikian, dan apa alasannya menurut Saudara?`);
+ Q(get('ekonomi',/ekonomi|nafkah/),'ekonomi',a=>`${lawan} menerangkan hal terkait ekonomi/nafkah: ${a}. Apa tanggapan Saudara?`);
+ Q(get('bukti',/bukti atau saksi/),'bukti',a=>`${lawan} menyampaikan bukti/saksi: ${a}. Apakah Saudara membenarkannya, atau memiliki bukti/saksi yang berbeda?`)}
+else if(l.peran!=p){
+ if(l.alasan)it.push([`Dalam laporan yang diregistrasi, alasan perceraian dicatat sebagai: “${bcut(l.alasan)}”. Apa tanggapan Saudara atas alasan tersebut?`,'silang']);
+ if(l.kronologi)it.push([`Kronologi dalam laporan: “${bcut(l.kronologi,300)}”. Apakah Saudara membenarkan seluruh kronologi tersebut? Bagian mana yang perlu diluruskan?`,'silang'])}
+if(it.length)it.push([`Adakah bagian lain dari keterangan ${lawan} yang ingin Saudara bantah atau luruskan?`,'silang']);
+return{t:`Tanggapan atas keterangan ${lawan}`+(ob?' (BAP '+o+')':' (laporan)'),it}}
+
+function bapBase(c){const{l,p,asn,aA,jab,ins,anak,usia,lawan}=c,P=p=='Penggugat',S=[],dj=jab?jab+(ins?' pada '+ins:''):ins,
+lw=asn?lawan:`${l.nama||'ASN pelapor'}${l.jabatan?', '+l.jabatan:''}${l.sekolah?' pada '+l.sekolah:''}`;
+const I=[['Apakah Saudara dalam keadaan sehat jasmani dan rohani serta bersedia memberikan keterangan hari ini?','sehat']];
+I.push(asn?[`Menurut data registrasi, Saudara menjabat ${dj||'pada unit kerja yang tercatat'}${l.pangkat?' (pangkat/golongan '+l.pangkat+')':''}. Apakah data tersebut benar dan masih sesuai?`]:[`Apakah benar Saudara adalah pasangan dari ${lw}, dan ${jab?'saat ini bekerja sebagai '+dj:'apa pekerjaan Saudara saat ini'}?`]);
+I.push(l.tglNikah?[`Menurut data registrasi, perkawinan dilangsungkan pada ${tgl(l.tglNikah)}${l.tmpNikah?' di '+l.tmpNikah:''}. Apakah benar, dan apakah perkawinan tersebut tercatat secara resmi${l.noNikah?' (nomor '+l.noNikah+')':''}?`]:['Sejak kapan Saudara melangsungkan perkawinan dengan pasangan, dan apakah perkawinan tersebut tercatat secara resmi?']);
+I.push(anak===0?['Apakah benar dari perkawinan tersebut belum dikaruniai anak?']:anak>0?[`Menurut data registrasi, Saudara dikaruniai ${anak} orang anak${usia?' (usia '+usia+')':''}. Apakah benar?`]:['Apakah dari perkawinan tersebut telah dikaruniai anak? Jika ada, berapa orang dan berapa usianya?']);
+I.push([`${l.kondisiTT?`Data registrasi mencatat kondisi tempat tinggal: “${l.kondisiTT}”. `:''}Apakah saat ini Saudara masih tinggal bersama pasangan?`,'tinggal']);
+if(!P)I.push(['Apakah Saudara mengetahui adanya permohonan izin perceraian atau gugatan dari pasangan, dan sejak kapan Saudara mengetahuinya?'],['Apakah Saudara telah menerima surat panggilan dari Dinas?']);
+S.push({t:'Identitas dan status perkawinan',it:I});
+S.push(P?{t:'Alasan pengajuan perceraian',it:[
+ [asn&&l.alasan?`Dalam registrasi tercatat alasan: “${bcut(l.alasan,200)}”. Mohon jelaskan alasan utama tersebut secara rinci.`:'Apa alasan utama Saudara mengajukan permohonan izin perceraian?','alasan'],
+ [l.tglMasalah?`Data registrasi mencatat permasalahan mulai terjadi sekitar ${tgl(l.tglMasalah)}. Apakah benar, dan peristiwa apa yang memicunya?`:'Sejak kapan permasalahan rumah tangga mulai terjadi, dan peristiwa apa yang memicunya?'],
+ ['Apakah telah terjadi perselisihan atau pertengkaran secara terus-menerus? Apa penyebabnya?','selisih'],
+ ['Apakah pernah terjadi kekerasan fisik, verbal, psikis, atau bentuk kekerasan lainnya?','kekerasan'],
+ ['Apakah terdapat pihak ketiga yang menjadi penyebab permasalahan rumah tangga?','pihak3'],
+ ['Apakah pasangan meninggalkan rumah? Jika ya, sejak kapan dan apa alasannya?','pisah'],
+ ['Apakah terdapat permasalahan ekonomi atau nafkah dalam rumah tangga?','ekonomi'],
+ ['Apakah Saudara memiliki bukti atau saksi yang mendukung keterangan tersebut?','bukti']]}
+:{t:'Klarifikasi permasalahan rumah tangga',it:[
+ ['Apakah Saudara mengetahui alasan pasangan mengajukan perceraian? Jika ya, apa alasannya menurut Saudara?','alasanT'],
+ ['Apakah benar telah terjadi perselisihan dalam rumah tangga? Menurut Saudara, apa penyebab utamanya?','penyebab'],
+ ['Apakah pernah terjadi pertengkaran atau kekerasan dalam rumah tangga?','kekerasan'],
+ ['Apakah terdapat pihak ketiga dalam permasalahan rumah tangga ini?','pihak3'],
+ ['Apakah terdapat permasalahan ekonomi, nafkah, atau tanggung jawab keluarga?','ekonomi'],
+ ['Apakah Saudara pernah meninggalkan tempat tinggal bersama? Jika ya, apa alasannya?','pisah'],
+ ['Apakah Saudara memiliki bukti atau saksi yang ingin disampaikan?','bukti']]});
+const cr=bapCross(c);if(cr.it.length)S.push(cr);
+S.push({t:'Upaya mempertahankan rumah tangga',it:[
+ ['Apakah Saudara pernah berusaha memperbaiki hubungan rumah tangga? Upaya apa saja yang telah dilakukan?'],
+ ['Apakah pernah dilakukan pembicaraan atau musyawarah bersama pasangan?'],
+ ['Apakah pernah melibatkan keluarga, tokoh masyarakat, atau pihak lain untuk mendamaikan?'],
+ ...(aA?[['Apakah pernah mendapatkan pembinaan atau nasihat dari atasan langsung atau Dinas?']]:[]),
+ ['Apakah upaya perdamaian tersebut berhasil? Jika tidak, apa kendalanya?','upaya']]});
+if(anak!==0)S.push({t:'Anak dan tanggung jawab keluarga',it:P?[
+ ['Bagaimana kondisi anak-anak setelah terjadi permasalahan rumah tangga?'],['Siapa yang saat ini mengasuh anak?'],['Bagaimana rencana pemenuhan kebutuhan pendidikan dan kehidupan anak?'],['Apakah tanggung jawab nafkah dan pengasuhan anak telah dibicarakan dengan pasangan, dan adakah kesepakatan?']]:[
+ ['Bagaimana hubungan Saudara dengan anak-anak saat ini?'],['Siapa yang saat ini mengasuh anak?'],['Apakah Saudara tetap bersedia memenuhi kebutuhan hidup dan pendidikan anak?'],['Bagaimana pendapat Saudara mengenai pengaturan pengasuhan dan nafkah anak?']]});
+const ro=bapRole(c);S.push({t:ro.t,it:ro.it});
+S.push({t:P?'Sikap terhadap mediasi':'Sikap terhadap perceraian dan mediasi',it:P?[
+ ['Apakah Saudara masih bersedia mempertahankan rumah tangga?','rukun'],['Apabila pasangan bersedia memperbaiki hubungan, apakah Saudara bersedia rukun kembali?'],['Apakah Saudara bersedia mengikuti proses mediasi yang dilaksanakan Dinas?','mediasi'],['Jika mediasi tidak menghasilkan perdamaian, apakah Saudara tetap melanjutkan permohonan izin perceraian?'],['Apakah ada hal lain yang ingin Saudara sampaikan sebagai keterangan tambahan?']]:[
+ ['Apakah Saudara menyetujui atau tidak menyetujui rencana perceraian tersebut?','setuju'],['Apakah Saudara masih memiliki keinginan untuk mempertahankan rumah tangga?','rukun'],['Apa langkah konkret yang bersedia Saudara lakukan apabila diberikan kesempatan memperbaiki hubungan?'],['Apakah Saudara bersedia mengikuti proses mediasi yang dilaksanakan Dinas?','mediasi'],['Apabila mediasi tidak menghasilkan perdamaian, bagaimana sikap Saudara terhadap proses selanjutnya?'],['Apakah ada keterangan tambahan yang belum disampaikan?']]});
+S.push({t:'Penegasan keterangan',it:[['Apakah seluruh keterangan yang Saudara berikan benar dan dapat dipertanggungjawabkan?'],['Apakah Saudara memberikan keterangan ini tanpa tekanan atau paksaan dari pihak mana pun?'],['Apakah Saudara bersedia menandatangani BAP setelah membaca dan memahami seluruh isinya?']]});
+return S}
+
+/* aturan pertanyaan lanjutan: bercabang menurut jawaban */
+const BFU=[
+{tag:'kdrt',test:(a,t)=>(t=='kekerasan'&&byes(a))||bkw(a,/kekerasan|kdrt|memukul|dipukul|menampar|ditampar|penganiayaan|dianiaya|menendang|ditendang|mengancam|diancam|melukai|dilukai/),
+ fu:c=>['Kapan kekerasan tersebut terakhir kali terjadi, dan seberapa sering terjadi?','Apakah kejadian tersebut pernah dilaporkan kepada kepolisian atau lembaga layanan (misalnya UPTD PPA), atau dilakukan visum?','Apakah terdapat saksi atau bukti (foto, visum, rekaman, pesan)? Mohon sebutkan.',c.anak>0?'Apakah kejadian tersebut pernah disaksikan anak, dan apakah saat ini Saudara serta anak-anak dalam keadaan aman?':'Apakah saat ini Saudara dalam keadaan aman?']},
+{tag:'pihak3',test:(a,t)=>(t=='pihak3'&&byes(a))||bkw(a,/pihak ketiga|selingkuh|perselingkuhan|orang ketiga|wanita idaman|pria idaman|perempuan lain|laki-laki lain|hubungan gelap/),
+ fu:c=>['Sejak kapan, dan dengan cara apa Saudara mengetahui adanya pihak ketiga tersebut?','Siapa pihak ketiga tersebut, dan apakah yang bersangkutan seorang ASN atau bekerja di lingkungan satuan pendidikan/Dinas?','Apakah terdapat bukti, dan bagaimana tanggapan pasangan ketika hal ini dikonfirmasi?','Apakah hubungan dengan pihak ketiga tersebut masih berlangsung sampai saat ini?']},
+{tag:'ekonomi',test:(a,t)=>(t=='ekonomi'&&byes(a))||bkw(a,/nafkah|ekonomi|utang|hutang|menelantarkan|tidak dinafkahi/),
+ fu:c=>['Sejak kapan masalah ekonomi/nafkah ini terjadi, dan apa penyebabnya?','Bagaimana pengelolaan penghasilan keluarga selama ini (siapa yang mengelola, adakah utang atau pinjaman)?',c.anak>0?'Apakah kebutuhan pokok keluarga dan anak saat ini tetap terpenuhi, dan oleh siapa?':'Apakah kebutuhan pokok keluarga saat ini tetap terpenuhi, dan oleh siapa?']},
+{tag:'judi',test:a=>bkw(a,/judi|judol|togel|slot|pinjol|pinjaman online/),
+ fu:c=>['Sejak kapan kebiasaan tersebut berlangsung, dan berapa perkiraan kerugian atau utang yang timbul?','Apakah pernah ada teguran, perjanjian, atau upaya menghentikannya? Bagaimana hasilnya?','Apakah hal tersebut berdampak pada pelaksanaan tugas sebagai ASN (misalnya penagihan atau gangguan kerja)?']},
+{tag:'miras',test:a=>bkw(a,/mabuk|miras|alkohol|narkoba|narkotika|sabu/),
+ fu:c=>['Sejak kapan hal tersebut terjadi, dan seberapa sering?','Apakah pernah menjalani konseling, rehabilitasi, atau pembinaan? Bagaimana hasilnya?','Apakah hal tersebut memicu pertengkaran atau berdampak pada pekerjaan dan keluarga?']},
+{tag:'pisah',test:(a,t)=>(t=='pisah'&&byes(a))||(t=='tinggal'&&bno(a))||bkw(a,/meninggalkan rumah|meninggalkan tempat tinggal|pisah rumah|pisah ranjang|tidak (lagi )?(serumah|tinggal bersama|satu rumah)|minggat|pulang ke rumah orang tua|pergi dari rumah|tinggal terpisah/),
+ fu:c=>['Sejak kapan Saudara dan pasangan tidak lagi tinggal serumah, dan atas kehendak siapa?','Di mana masing-masing pihak tinggal saat ini?','Selama berpisah, apakah masih ada komunikasi dan pemenuhan nafkah?','Apakah pernah ada upaya untuk kembali bersama? Apa hambatannya?']},
+{tag:'keluarga',test:a=>bkw(a,/mertua|ipar|campur tangan|keluarga besar|orang tua pasangan/),
+ fu:c=>['Bentuk campur tangan seperti apa yang dimaksud, dan sejak kapan?','Apakah hal tersebut pernah dibicarakan dengan pasangan, dan bagaimana tanggapannya?']},
+{tag:'selisih',test:(a,t)=>t=='selisih'&&a.trim().length>3&&!bno(a)||bkw(a,/cekcok|bertengkar|pertengkaran|tidak cocok|salah paham|sering berselisih/),
+ fu:c=>['Seberapa sering pertengkaran terjadi (misalnya dalam sebulan), dan apa pemicu yang paling sering?'].concat(c.anak>0?['Apakah pertengkaran tersebut sering terjadi di hadapan anak, dan bagaimana dampaknya terhadap anak?']:[])},
+{tag:'sehat',test:(a,t)=>t=='sehat'&&bno(a),fu:c=>['Gangguan kesehatan apa yang sedang dialami, dan apakah pemeriksaan dapat dilanjutkan hari ini atau perlu dijadwalkan ulang?']},
+{tag:'bukti',test:(a,t)=>t=='bukti'&&byes(a),fu:c=>['Mohon sebutkan bukti dan/atau saksi tersebut (nama saksi dan hubungannya, jenis bukti), serta hal yang dapat diterangkan oleh masing-masing.']},
+{tag:'upaya',test:(a,t)=>t=='upaya'&&(bno(a)||bkw(a,/gagal|tidak berhasil|belum berhasil/)),fu:c=>['Kapan dan oleh siapa upaya perdamaian terakhir dilakukan, dan apa penyebab belum berhasil?']},
+{tag:'rukunT',test:(a,t)=>t=='rukun'&&bno(a),fu:c=>['Apa yang membuat Saudara tidak lagi bersedia mempertahankan rumah tangga?','Adakah syarat atau perubahan dari pasangan yang, apabila dipenuhi, membuat Saudara bersedia mempertimbangkan kembali?']},
+{tag:'rukunY',test:(a,t)=>t=='rukun'&&byes(a),fu:c=>['Apa yang Saudara harapkan dari pasangan, keluarga, atau Dinas agar hubungan dapat diperbaiki?']},
+{tag:'mediasiT',test:(a,t)=>t=='mediasi'&&bno(a),fu:c=>['Apa alasan Saudara belum bersedia mengikuti mediasi, dan adakah kondisi yang membuat Saudara bersedia?']},
+{tag:'setujuT',test:(a,t)=>t=='setuju'&&bkw(a,/tidak (menyetujui|setuju)|menolak|keberatan/),fu:c=>['Apa alasan Saudara tidak menyetujui rencana perceraian tersebut?']},
+{tag:'atasanY',test:(a,t)=>t=='atasan'&&byes(a),fu:c=>['Kapan dan dengan cara apa (lisan atau tertulis) hal tersebut disampaikan kepada atasan, dan apa tanggapan atasan?']},
+{tag:'atasanN',test:(a,t)=>t=='atasan'&&bno(a),fu:c=>['Apa kendala Saudara sehingga belum menyampaikannya kepada atasan langsung, dan kapan akan disampaikan?']},
+{tag:'tugasY',test:(a,t)=>t=='tugas'&&(byes(a)||bkw(a,/terganggu|berpengaruh|menurun|tidak fokus|sulit fokus|terhambat|berdampak/)),fu:c=>['Bentuk gangguan apa yang dialami (kehadiran, kinerja, atau hubungan kerja), dan sejak kapan?','Langkah apa yang Saudara lakukan agar tugas tetap berjalan dengan baik?']},
+{tag:'absenY',test:(a,t)=>t=='absen'&&byes(a),fu:c=>['Pada kisaran tanggal berapa, dan apakah ketidakhadiran tersebut telah diajukan izinnya sesuai ketentuan?']}
+];
+
+/* tampilan & interaksi */
+const bqHtml=(o,n)=>{const bd=o.k=='fu'?'<i class="bg">Lanjutan</i>':o.k=='silang'?'<i class="bg bs">Silang</i>':o.k=='cus'?'<i class="bg bc">Tambahan</i>':'';
+return`<div class="qa bq ${o.k}" data-id="${o.id}" data-root="${o.root||o.id}" data-par="${o.par||''}" data-b="${h(o.b)}" data-k="${o.k}" data-t="${h(o.t||'')}" data-tag="${o.tag||''}"><label><span class="qh">${bd}<b class="qn">${n}.</b> ${o.k=='cus'?`<input class="qi" placeholder="Tulis pertanyaan…" value="${h(o.q)}" onclick="event.stopPropagation()">`:`<span class="qt">${h(o.q)}</span>`}</span><textarea rows="2"></textarea></label><div class="qb"><button type="button" class="ghost" data-act="y">Ya</button><button type="button" class="ghost" data-act="n">Tidak</button><button type="button" class="ghost" data-act="add">+ Lanjutan</button><button type="button" class="ghost red" data-act="del">Hapus</button></div></div>`};
+function bapForm(c){const S=bapBase(c).filter(s=>s.it.length);let n=0;
+return S.map((s,i)=>{const b=`Bagian ${MR[i]} – ${s.t}`;return sec(b.toUpperCase())+s.it.map(([q,t])=>bqHtml({id:uid(),q,t:t||'',k:t=='silang'?'silang':'base',b},++n)).join('')}).join('')}
+function bapNum(){const a=[...document.querySelectorAll('#bq .bq')];a.forEach((e,i)=>e.querySelector('.qn').textContent=(i+1)+'.');const f=a.filter(e=>e.dataset.k=='fu').length,x=$('#bqc');if(x)x.textContent=a.length+(f?` (termasuk ${f} lanjutan otomatis)`:'')}
+function bapIns(it,items,focus){let a=it;while(a.nextElementSibling&&a.nextElementSibling.classList.contains('bq')&&a.nextElementSibling.dataset.root==it.dataset.root)a=a.nextElementSibling;
+a.insertAdjacentHTML('afterend',items.map(o=>bqHtml({...o,id:uid(),root:it.dataset.root,b:it.dataset.b},0)).join(''));bapNum();
+if(focus){const n=a.nextElementSibling,e=n&&n.querySelector('.qi,textarea');if(e)e.focus()}}
+function bapScan(it){const box=$('#bq');if(!box||!BAPC)return;const a=it.querySelector('textarea').value,t=it.dataset.t||'',id=it.dataset.id,hit=(['kekerasan','pihak3','pisah','ekonomi','bukti'].includes(t)&&bno(a))?[]:BFU.filter(r=>r.test(a,t,BAPC));
+box.querySelectorAll(`.bq[data-par="${id}"][data-k="fu"]`).forEach(e=>{if(!hit.some(r=>r.tag==e.dataset.tag)&&!e.querySelector('textarea').value.trim())e.remove()});
+hit.forEach(r=>{if(box.querySelector(`.bq[data-tag="${r.tag}"]`))return;bapIns(it,r.fu(BAPC).map(q=>({q,k:'fu',tag:r.tag,par:id})))});bapNum()}
+function bapClk(e){const b=e.target.closest('button[data-act]');if(!b)return;const it=b.closest('.bq'),a=b.dataset.act;
+if(a=='y'||a=='n'){it.querySelector('textarea').value=a=='y'?'Ya':'Tidak';bapScan(it)}
+else if(a=='add')bapIns(it,[{q:'',k:'cus',par:it.dataset.id}],true);
+else if(a=='del'){if(it.querySelector('textarea').value.trim()&&!confirm('Pertanyaan ini sudah dijawab. Hapus dari BAP?'))return;it.remove();bapNum()}}
+function bapIn(e){const t=e.target;if(t.tagName!='TEXTAREA')return;clearTimeout(t._bt);t._bt=setTimeout(()=>{const it=t.closest('.bq');if(it)bapScan(it)},1100)}
+function bapCh(e){if(e.target.tagName=='TEXTAREA'){const it=e.target.closest('.bq');if(it)bapScan(it)}}
+function bapAdd(){const box=$('#bq'),T='Pertanyaan tambahan';
+if(!box.querySelector(`.bq[data-b="${T}"]`))box.insertAdjacentHTML('beforeend',sec(T.toUpperCase()));
+box.insertAdjacentHTML('beforeend',bqHtml({id:uid(),q:'',k:'cus',b:T},0));bapNum();const e=box.querySelector('.bq:last-child .qi');if(e)e.focus()}
+function bapCollect(){return[...document.querySelectorAll('#bq .bq')].map(e=>{const qi=e.querySelector('.qi'),q=(qi?qi.value:e.querySelector('.qt').textContent).trim();return{b:e.dataset.b,q,a:e.querySelector('textarea').value,t:e.dataset.t||'',k:e.dataset.k,g:e.dataset.tag||''}}).filter(x=>x.q&&(x.k!='cus'||x.a.trim()))}
+
+function bapPage(p){const l=L(sl),asn=l.peran==p;BAPC=l.id?bapCtx(l,p):null;const c=BAPC;
+return pg(`Pemeriksaan ${p}: pertanyaan menyesuaikan jabatan dan data laporan, bercabang mengikuti jawaban, dan menyambung dengan keterangan pihak lain.`,`<div class="info">BAP ini adalah pemeriksaan administrasi dan klarifikasi internal Dinas, bukan BAP penyidikan pidana. Catat jawaban sesuai keterangan masing-masing pihak; periksa penggugat dan tergugat secara terpisah. Pertanyaan bertanda <i class="bg bs">Silang</i> memuat keterangan pihak lain, sampaikan seperlunya.</div><div class="grid reg"><section class="card"><h2>Input BAP ${p}</h2>${pickL()}${l.id?`<div class="r2">${inp('bn','Nama yang diperiksa',asn?l.nama:l.pasangan)}${inp('bi','NIP (bila ASN)',asn?l.nip:'')}</div>${inp('bk','Instansi / pekerjaan',asn?l.sekolah:l.instP)}<div class="r2">${inp('ht','Hari/tanggal pemeriksaan',today,'date')}${inp('tm','Tempat','Ruang Bidang Pembinaan Ketenagaan')}</div>${petugas()}${sel('sg','Penandatangan',penO(),DB.penDef)}<div class="bqinfo">✨ <b>Pemeriksaan adaptif</b> — pertanyaan disusun dari data registrasi${c.cat?` (jabatan: <b>${h(c.jab)}</b>)`:''}, dan pertanyaan lanjutan muncul otomatis sesuai jawaban. Semua pertanyaan boleh diubah, dihapus, atau ditambah. Jumlah pertanyaan: <b id="bqc"></b></div><div id="bq" onclick="bapClk(event)" oninput="bapIn(event)" onchange="bapCh(event)">${bapForm(c)}</div><div class="act" style="margin:4px 0 14px"><button type="button" class="ghost" onclick="bapAdd()">+ Tambah pertanyaan lain</button></div>${fotoBox({foto:FT})}<button onclick="saveBap('${p}')">Simpan BAP ${p}</button>`:needL}</section>
+<section class="card reglist"><h2>Tersimpan</h2>${lst(DB.bap.filter(x=>x.peran==p),r=>row('BAP – '+r.nm,hari(r.ht),'bap',r.id,'prBap'))}</section></div>`)}
 /* ----- monitoring ----- */
 function monList(){const q=LS.toLowerCase(),a=DB.lap.filter(x=>(!q||[x.nama,x.no,x.nip].join(' ').toLowerCase().includes(q))&&(!FS||status(x)==FS));
 if(!a.length)return'<div class="empty">Belum ada data.</div>';
@@ -408,11 +573,10 @@ return pg('Riwayat penanganan perkara.',`<div class="grid"><section class="card"
 const M=[['g','Penanganan'],['dash','Dashboard Mediasi','📊'],['lap','Registrasi Laporan','📥'],['pg','Surat Panggilan','✉️'],['bap','BAP Klarifikasi','📄'],['med','BAP Mediasi & Hasil','🤝'],['pl','Surat Pelimpahan','📤'],['dok','Arsip Dokumen','📁'],['mon','Monitoring Perkara','🔎'],['g','Pengaturan'],['tp','Template Dokumen','🗂️'],['ttd','Penandatangan','⚙️'],['hk','Landasan Hukum','⚖️']];
 /* Menu ringkas: tiap menu bisa punya sub-tab. Kunci halaman lama (vf, dpg, dtg, bp, bt, ag, hs, tel) tetap hidup sebagai sub-tab,
    sehingga semua tombol/tautan lama (go('bp'), go('ag'), dst.) tetap berfungsi. */
-const SUB={lap:[['lap','Registrasi Laporan'],['dpg','Data Penggugat'],['dtg','Data Tergugat'],['vf','Verifikasi Berkas']],
-bap:[['bp','BAP Penggugat'],['bt','BAP Tergugat']],
+const SUB={bap:[['bp','BAP Penggugat'],['bt','BAP Tergugat']],
 med:[['ag','Pelaksanaan & BAP Mediasi'],['hs','Hasil Mediasi & Surat Pernyataan']],
 pl:[['pl','Surat Pelimpahan'],['tel','Telaahan & Rekomendasi']]};
-const ALIAS={vf:['lap','vf'],dpg:['lap','dpg'],dtg:['lap','dtg'],bp:['bap','bp'],bt:['bap','bt'],ag:['med','ag'],hs:['med','hs'],tel:['pl','tel']};
+const ALIAS={vf:['lap','lap'],dpg:['lap','lap'],dtg:['lap','lap'],bp:['bap','bp'],bt:['bap','bt'],ag:['med','ag'],hs:['med','hs'],tel:['pl','tel']};
 const TB={};
 const tabNow=k=>SUB[k]?(SUB[k].some(x=>x[0]==TB[k])?TB[k]:SUB[k][0][0]):k;
 const tabBar=k=>SUB[k]?`<div class="stabs">${SUB[k].map(([t,l])=>`<button type="button" class="${t==tabNow(k)?'on':''}" onclick="TB['${k}']='${t}';FT=[];render()">${l}</button>`).join('')}</div>`:'';
@@ -428,7 +592,7 @@ ed?DB.lap[DB.lap.findIndex(a=>a.id==ed)]=x:DB.lap.push(x);ed=null;commit()}
 function saveVf(){const lp=need();if(!lp)return;const l=L(lp),f={};VFI.forEach((_,i)=>f[i]=gc('v'+i));l.vf=f;l.vtgl=g('vt');l.vok=g('vh')=='Lengkap';l.vcat=g('vc');commit()}
 function savePg(){const lp=need();if(!lp)return;DB.pg.push({id:uid(),lp,pihak:g('pi'),ke:g('ke'),acara:g('ac'),no:g('no'),ts:g('ts'),ht:g('ht'),jm:g('jm'),tm:g('tm'),sg:g('sg')});commit()}
 function saveMd(){const lp=need();if(!lp)return;DB.md.push({id:uid(),lp,n:+g('mn'),ht:g('ht'),tm:g('tm'),hadP:gc('hdp'),hadT:gc('hdt'),ket:g('kh'),qa:MQ.map((q,i)=>({q,a:g('m'+i)})),qaP:BLM('Penggugat').map((x,i)=>({b:x.b,q:x.q,a:g('mp'+i)})),qaT:BLM('Tergugat').map((x,i)=>({b:x.b,q:x.q,a:g('mt'+i)})),hasil:g('hs'),cat:g('cat'),sg:g('sg'),...getPet(),foto:FT.slice()});sl='';MN=null;commit()}
-function saveBap(p){const lp=need();if(!lp)return;DB.bap.push({id:uid(),lp,peran:p,nm:g('bn'),nip:g('bi'),ins:g('bk'),ht:g('ht'),tm:g('tm'),sg:g('sg'),...getPet(),qa:BL(p).map((x,i)=>({b:x.b,q:x.q,a:g('a'+i)})),foto:FT.slice()});sl='';commit()}
+function saveBap(p){const lp=need();if(!lp)return;DB.bap.push({id:uid(),lp,peran:p,nm:g('bn'),nip:g('bi'),ins:g('bk'),ht:g('ht'),tm:g('tm'),sg:g('sg'),...getPet(),qa:bapCollect(),foto:FT.slice()});sl='';commit()}
 function saveTel(){const lp=need();if(!lp)return;DB.tel.filter(x=>x.lp==lp&&x.sy).forEach(x=>(DB.srek=DB.srek||[]).push(x.id));DB.tel=DB.tel.filter(x=>x.lp!=lp);DB.tel.push({id:uid(),lp,rs:g('rs'),kpg:g('kpg'),ktg:g('ktg'),ver:g('ver'),upy:g('upy'),hsl:g('hsl'),rek:g('rek'),cat:g('cat'),ts:g('ts'),sg:g('sg')});commit()}
 function savePl(){const lp=need();if(!lp)return;const lm=LMP.map((_,i)=>i).filter(i=>gc('lm'+i));DB.pl.push({id:uid(),lp,no:g('no'),ts:g('ts'),kpd:g('kpd'),rs:g('rs'),hp:g('hp'),hasil:g('hsl'),rek:g('rek'),lm,lamp:lm.length+' berkas',sg:g('sg')});sl='';commit()}
 function savePen(){const x={id:pEd||uid(),an:g('pta').trim(),jab:g('ptj').trim(),nama:g('ptn').trim(),nip:g('ptp').trim(),pangkat:g('ptk').trim()};if(!x.jab||!x.nama)return alert('Jabatan dan nama wajib diisi.');pEd?DB.pen[DB.pen.findIndex(a=>a.id==pEd)]=x:DB.pen.push(x);pEd=null;commit()}
@@ -457,7 +621,7 @@ function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(ne
 function imp(i){const f=i.files[0];if(!f||!confirm('Data saat ini akan diganti. Lanjutkan?'))return;const r=new FileReader();r.onload=async()=>{try{DB=JSON.parse(r.result);migrate();await save();render()}catch(e){alert('File tidak valid.')}};r.readAsText(f)}
 function render(){userBox();const k=resolveKey(),m=M.find(x=>x[0]==k),sub=tabNow(k);
 $('#nav').innerHTML=M.map(([a,t,ic],i)=>a=='g'?`<div class="gp">${t}</div>`:`<a href="#${a}" class="${a==k?'on':''}"><span class="ic">${ic}</span>${t}</a>`).join('');
-$('#htl').textContent=TT[k];$('#hb').textContent=TT[k]+(SUB[k]?' › '+SUB[k].find(x=>x[0]==sub)[1]:'');$('#hico').textContent=m[2];$('#yr').textContent=new Date().getFullYear();$('#main').innerHTML=tabBar(k)+P[sub]();scrollTo(0,0)}
+$('#htl').textContent=TT[k];$('#hb').textContent=TT[k]+(SUB[k]&&SUB[k].find(x=>x[0]==sub)[1]!=TT[k]?' › '+SUB[k].find(x=>x[0]==sub)[1]:'');$('#hico').textContent=m[2];$('#yr').textContent=new Date().getFullYear();$('#main').innerHTML=tabBar(k)+P[sub]();bapNum();scrollTo(0,0)}
 [['lg1','logo-kotim.png'],['lg2','logo-disdik.png']].forEach(([i,s])=>{const e=$('#'+i);e.src=s;e.onerror=()=>e.style.display='none'});
 addEventListener('hashchange',()=>{sl=KEEP;KEEP='';if(!ed||location.hash!='#lap')ed=location.hash=='#lap'?ed:null;pEd=null;FT=[];LS='';FS='';if(location.hash!='#mon')MN=null;render()});
 (async()=>{try{DB=await idbGet('db')}catch(e){}migrate();render();if(GR.tk){loadGuru();loadTpl();await loadServer()}setTimeout(mdFlush,300)})();
