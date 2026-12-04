@@ -166,7 +166,7 @@ function pilihPeg(p,id){const x=GR.peg.find(a=>a.id==id);if(!x)return;$('#'+p+'n
 const hasT=k=>GR.tk?GR.tpl.some(t=>t.jenis==='med_'+k):!!DB.tplF[k];
 async function getTpl(k){return GR.tk?(await api('tplGet',{jenis:'med_'+k})).b64:DB.tplF[k]}
 async function loadTpl(){if(!GR.tk)return;try{GR.tpl=(await api('tplList')).templates||[]}catch(e){GR.tpl=[]}render()}
-const lh=l=>{const{sy,er,sh,...o}=l;return JSON.stringify(o)},lDirty=l=>!l.er&&(!l.sy||l.sh!==lh(l));
+const lh=l=>{const{sy,er,sh,...o}=l;return JSON.stringify(o)},lDirty=l=>!l.er&&(!l.sy||l.sh!==lh(l)||(DB.sst||{})[l.id]!==status(l));
 async function loadFoto(r){if(!r||!r.fr||(r.foto&&r.foto.length>=r.fr.length))return;r.foto=r.foto||[];try{for(let i=r.foto.length;i<r.fr.length;i++){const f=await api('mdFotoFile',{id:r.fr[i]});r.foto.push('data:'+f.mime+';base64,'+f.b64)}}catch(e){}}
 let SYN=0,SL=0,QF=0;const RT=['pg','md','bap','tel','pl'],PERM=/tidak lengkap|tidak valid|terlalu|Format|tidak dikenal|melebihi/i;
 function synMsg(t,ok){let e=$('#syn');if(!e){e=document.createElement('div');e.id='syn';e.style.cssText='position:fixed;right:14px;bottom:14px;z-index:70;padding:8px 14px;border-radius:99px;font-size:12px;font-weight:700;box-shadow:0 4px 14px #0003';document.body.appendChild(e)}e.textContent=t;e.style.background=ok?'#dcfce7':'#fef3c7';e.style.color=ok?'#166534':'#92400e';clearTimeout(e._t);e._t=setTimeout(()=>e.remove(),ok?3000:8000)}
@@ -187,8 +187,8 @@ try{for(const id of ks.slice()){try{await api('mdDelete',{id});DB.skas=DB.skas.f
 for(const x of q.slice()){try{await api('mdDokHapus',{kasus_id:x.lp,jenis:x.j});DB.sdel=DB.sdel.filter(y=>y!==x);ch=1}catch(e){er=er||e.message}}
 for(const id of sr.slice()){try{await api('mdRekDelete',{id});DB.srek=DB.srek.filter(y=>y!==id);ch=1}catch(e){er=er||e.message}}
 if(SL&&DB.setH!==setH0()){const h0=setH0();try{await api('mdSetSave',{set:setKeys(),pen:DB.pen.map(x=>({...x,def:x.id==DB.penDef?1:0}))});DB.setH=h0;ch=1}catch(e){er=er||e.message}}
-for(const l of pl){const h0=lh(l);try{await api('mdSync',{kasus:{id:l.id,no:l.no,tgl:l.tgl,nama:l.nama,nip:l.nip,pangkat:l.pangkat,jabatan:l.jabatan,sekolah:l.sekolah,peran:l.peran,pasangan:l.pasangan,instP:l.instP,perkara:l.perkara,pn:l.pn,alasan:l.alasan,pelapor:l.pelapor,status:status(l)}});
-{const{sy,er,sh,...o}=l;await api('mdRekSave',{rek:{id:'x'+l.id,lp:l.id,t:'lx',fn:0,data:JSON.stringify(o)}})}l.sy=1;l.sh=h0;delete l.er;ch=1}catch(e){bad(l,e)}}
+for(const l of pl){const h0=lh(l),st0=status(l);try{await api('mdSync',{kasus:{id:l.id,no:l.no,tgl:l.tgl,nama:l.nama,nip:l.nip,pangkat:l.pangkat,jabatan:l.jabatan,sekolah:l.sekolah,peran:l.peran,pasangan:l.pasangan,instP:l.instP,perkara:l.perkara,pn:l.pn,alasan:l.alasan,pelapor:l.pelapor,status:st0}});
+{const{sy,er,sh,...o}=l;await api('mdRekSave',{rek:{id:'x'+l.id,lp:l.id,t:'lx',fn:0,data:JSON.stringify(o)}})}l.sy=1;l.sh=h0;(DB.sst||(DB.sst={}))[l.id]=st0;delete l.er;ch=1}catch(e){bad(l,e)}}
 for(const t of RT)for(const r of DB[t].filter(x=>!x.sy&&!x.er)){if(!(L(r.lp)||{}).sy)continue;
 try{const fs=r.foto||[];for(let i=0;i<fs.length;i++){const m=/^data:([^;]+);base64,(.*)$/.exec(fs[i]);if(m)await api('mdFotoUpload',{rek_id:r.id,idx:i,mime:m[1],file_base64:m[2]})}
 const{foto,sy,fr,er:_e,...d}=r;await api('mdRekSave',{rek:{id:r.id,lp:r.lp,t,fn:fs.length,data:JSON.stringify(d)}});r.sy=1;ch=1}catch(e){bad(r,e)}}
