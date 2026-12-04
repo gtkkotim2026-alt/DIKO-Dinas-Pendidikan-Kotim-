@@ -2802,14 +2802,14 @@ async function pageMediasi() {
   $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
   const r = await api('mdList', {}, true);
   const rows = r.rows || [];
-  const JN = ['Panggilan I', 'Panggilan II', 'BA Mediasi I', 'BA Mediasi II', 'BAP Penggugat', 'BAP Tergugat', 'Pelimpahan'];
-  const LBL = { 'Panggilan I': 'Pemanggilan I', 'Panggilan II': 'Pemanggilan II', 'BA Mediasi I': 'Mediasi I', 'BA Mediasi II': 'Mediasi II', 'BAP Penggugat': 'BAP Penggugat', 'BAP Tergugat': 'BAP Tergugat', 'Pelimpahan': 'Pelimpahan' };
+  const JN = ['Dok. Pendukung', 'Panggilan I', 'Panggilan II', 'BAP Penggugat', 'BAP Tergugat', 'BA Mediasi I', 'BA Mediasi II', 'Surat Pernyataan', 'Telaahan', 'Pelimpahan'];
+  const LBL = { 'Panggilan I': 'Pemanggilan I', 'Panggilan II': 'Pemanggilan II', 'BA Mediasi I': 'Mediasi I', 'BA Mediasi II': 'Mediasi II' };
   const dok = k => {
     const b = JN.map(j => (k.dokumen || []).find(d => d.jenis === j)).filter(Boolean)
       .map(d => `<button class="btn sm sec" data-doc="${esc(d.id)}">${esc(LBL[d.jenis] || d.jenis)}</button>`).join(' ');
     return b || '<span class="mu">Belum ada dokumen</span>';
   };
-  const proses = s => `<span class="badge ${s === 'Pelimpahan' ? 'ok' : 'wr'}">${esc(s || '–')}</span>`;
+  const proses = s => `<span class="badge ${s === 'Selesai' ? 'ok' : 'wr'}">${esc(s || '–')}</span>`;
   $('#view').innerHTML = `<div class="card">
     <div class="tools"><input id="mq" type="search" placeholder="Cari nama / NIP / sekolah / pasangan…"><div class="sp"></div>
       <span class="mu">${rows.length} orang · hanya baca (diproses di Modul Mediasi)</span></div>
@@ -2846,25 +2846,44 @@ async function mediasiDetail(id) {
   const T = v => (v === '' || v == null) ? '<span class="mu">–</span>' : esc(v).replace(/\n/g, '<br>');
   const D = v => v ? esc(fmtDate(v)) : '<span class="mu">–</span>';
   const kv = pairs => `<div style="display:grid;grid-template-columns:170px 1fr;gap:5px 14px;font-size:13px">${pairs.map(p => `<div style="color:#64748b">${esc(p[0])}</div><div>${p[1]}</div>`).join('')}</div>`;
-  const orang = (c, p) => { const n = c[p + '_nama'], j = c[p + '_jabatan'], nip = c[p + '_nip']; return n ? `${esc(n)}${j ? ' · ' + esc(j) : ''}${nip ? '<br><span class="mu">NIP ' + esc(nip) + '</span>' : ''}` : '<span class="mu">–</span>'; };
-  const ttd = c => c.ttd_nama || c.ttd_jabatan ? `${esc((c.ttd_an ? c.ttd_an + ' ' : '') + (c.ttd_jabatan || ''))}${c.ttd_nama ? '<br><b>' + esc(c.ttd_nama) + '</b>' : ''}${c.ttd_nip ? '<br><span class="mu">NIP ' + esc(c.ttd_nip) + (c.ttd_pangkat ? ' · ' + esc(c.ttd_pangkat) : '') + '</span>' : ''}` : '<span class="mu">–</span>';
+  const pen = id => (r.pen || []).find(x => x.id == id);
+  const ttd = c => { const p = pen(c.sg); return p ? `${esc((p.an ? p.an + ' ' : '') + (p.jab || ''))}${p.nama ? '<br><b>' + esc(p.nama) + '</b>' : ''}${p.nip ? '<br><span class="mu">NIP ' + esc(p.nip) + (p.pangkat ? ' · ' + esc(p.pangkat) : '') + '</span>' : ''}` : '<span class="mu">–</span>'; };
+  const orang = o => o && o.n ? `${esc(o.n)}${o.j ? ' · ' + esc(o.j) : ''}${o.p ? '<br><span class="mu">NIP ' + esc(o.p) + '</span>' : ''}` : '<span class="mu">–</span>';
   const meta = c => `<span class="mu" style="font-size:11px">Dicatat oleh ${esc(c.dibuat_oleh || '–')} · ${esc(c.diubah_pada || '')}</span>`;
   const foto = c => (c.foto || []).length ? `<div style="margin-top:8px"><button type="button" class="btn sm sec" data-foto="${c.foto.map(f => f.id).join(',')}">📷 Tampilkan ${c.foto.length} foto dokumentasi</button><div class="mdfoto" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div></div>` : '';
   const box = (t, inner) => `<div style="border:1px solid #dbe4f3;border-radius:12px;padding:12px 14px;margin:8px 0">${t ? `<div style="font-weight:700;margin-bottom:8px">${t}</div>` : ''}${inner}</div>`;
   const sec = (t, n) => `<h4 style="margin:18px 0 4px;color:#1e3a8a">${esc(t)} <span class="mu" style="font-weight:400">(${n})</span></h4>`;
   const none = '<div class="mu" style="padding:6px 0">Belum ada data.</div>';
-  const pg = (rk.pg || []).map(c => box(`Pemanggilan ${esc(c.panggilan_ke || '')}`, kv([['Nomor surat', T(c.no_surat)], ['Tanggal surat', D(c.tgl_surat)], ['Hari/tgl menghadap', D(c.tgl_menghadap)], ['Pukul', T(c.pukul)], ['Tempat', T(c.tempat)], ['Penandatangan', ttd(c)]]) + meta(c))).join('') || none;
-  const md = (rk.md || []).sort((a, b) => Number(a.mediasi_ke) - Number(b.mediasi_ke)).map(c => box(`Mediasi ${c.mediasi_ke == 2 ? 'II' : 'I'} · <span class="badge ${/^Berhasil/.test(c.hasil) ? 'ok' : /^Gagal/.test(c.hasil) ? 'er' : 'wr'}">${esc(c.hasil || '–')}</span>`, kv([['Tanggal mediasi', D(c.tgl_mediasi)], ['Tempat', T(c.tempat)], ['Mediator', orang(c, 'mediator')], ['Saksi I', orang(c, 'saksi1')], ['Saksi II', orang(c, 'saksi2')], ['Catatan / kesimpulan', T(c.catatan)], ['Penandatangan', ttd(c)]]) + foto(c) + '<div style="margin-top:6px">' + meta(c) + '</div>')).join('') || none;
-  const bap = (rk.bap || []).map(c => {
-    let qa = ''; for (let i = 1; i <= 15; i++) { const q = c['pertanyaan_' + i]; if (q || c['jawaban_' + i]) qa += `<div style="border-left:3px solid #1d4ed8;padding-left:10px;margin:7px 0"><b>${i}. ${esc(q)}</b><div>${T(c['jawaban_' + i])}</div></div>`; }
-    return box(`BAP ${esc(c.peran || '')} · ${esc(c.nama_diperiksa || '')}`, kv([['Nama diperiksa', T(c.nama_diperiksa)], ['NIP', T(c.nip_diperiksa)], ['Instansi / pekerjaan', T(c.instansi_diperiksa)], ['Tanggal pemeriksaan', D(c.tgl_pemeriksaan)], ['Tempat', T(c.tempat)], ['Pemeriksa', orang(c, 'mediator')], ['Saksi I', orang(c, 'saksi1')], ['Saksi II', orang(c, 'saksi2')], ['Penandatangan', ttd(c)]]) + `<div style="margin-top:10px;font-weight:700">Pertanyaan &amp; Jawaban</div>${qa || none}` + foto(c) + '<div style="margin-top:6px">' + meta(c) + '</div>');
-  }).join('') || none;
-  const pl = (rk.pl || []).map(c => box('Pelimpahan', kv([['Nomor surat', T(c.no_surat)], ['Tanggal surat', D(c.tgl_surat)], ['Lampiran', T(c.lampiran)], ['Kepada', T(c.kepada)], ['Hasil mediasi akhir', T(c.hasil)], ['Penandatangan', ttd(c)]]) + meta(c))).join('') || none;
-  const JN = ['Panggilan I', 'Panggilan II', 'BA Mediasi I', 'BA Mediasi II', 'BAP Penggugat', 'BAP Tergugat', 'Pelimpahan'];
+  const sub = t => `<div style="margin:12px 0 2px;font-weight:700;color:#1e3a8a">${t}</div>`;
+  const qaBox = arr => {
+    let last = '', n = 0, out = '';
+    (arr || []).forEach(q => {
+      if (!q || !q.q) return;
+      if (q.b && q.b !== last) { out += `<div style="margin:10px 0 2px;font-size:12px;font-weight:800;color:#64748b">${esc(q.b)}</div>`; last = q.b; }
+      n++;
+      const fu = q.k === 'fu', sl = q.k === 'silang', tag = fu ? ' <span class="badge wr">Lanjutan</span>' : sl ? ' <span class="badge">Silang</span>' : '';
+      out += `<div style="border-left:3px solid ${fu ? '#f59e0b' : sl ? '#7c3aed' : '#1d4ed8'};padding-left:10px;margin:7px 0${fu ? ';margin-left:14px' : ''}"><b>${n}. ${esc(q.q)}</b>${tag}<div>${T(q.a)}</div></div>`;
+    });
+    return out || none;
+  };
+  const LMP = ['Surat permohonan izin perceraian atau pemberitahuan adanya gugatan', 'Fotokopi SK terakhir', 'Fotokopi buku nikah/akta perkawinan', 'Fotokopi KTP dan KK', 'Surat panggilan penggugat', 'Surat panggilan tergugat', 'BAP penggugat', 'BAP tergugat', 'Berita acara mediasi', 'Surat pernyataan hasil mediasi', 'Pertimbangan atasan langsung', 'Telaahan dan rekomendasi Dinas', 'Dokumen pendukung lainnya'];
+  const x = (rk.lx || [])[0] || {};
+  const byDate = (a, b) => String(a.ht || a.ts || '').localeCompare(String(b.ht || b.ts || ''));
+  const pg = (rk.pg || []).slice().sort(byDate).map(c => box(`Pemanggilan ${esc(c.ke || '')} · ${esc(c.pihak || '')} <span class="badge">${esc(c.acara || '')}</span>`, kv([['Nomor surat', T(c.no)], ['Tanggal surat', D(c.ts)], ['Hari/tgl menghadap', D(c.ht)], ['Pukul', T(c.jm)], ['Tempat', T(c.tm)], ['Penandatangan', ttd(c)]]) + meta(c))).join('') || none;
+  const bap = (rk.bap || []).slice().sort(byDate).map(c => box(`BAP ${esc(c.peran || '')} · ${esc(c.nm || '')}`, kv([['Nama diperiksa', T(c.nm)], ['NIP', T(c.nip)], ['Instansi / pekerjaan', T(c.ins)], ['Tanggal pemeriksaan', D(c.ht)], ['Tempat', T(c.tm)], ['Mediator / pemeriksa', orang(c.pw)], ['Saksi I', orang(c.s1)], ['Saksi II', orang(c.s2)], ['Penandatangan', ttd(c)]]) + sub('Pertanyaan &amp; Jawaban') + qaBox(c.qa) + foto(c) + '<div style="margin-top:6px">' + meta(c) + '</div>')).join('') || none;
+  const md = (rk.md || []).slice().sort((a, b) => Number(a.n) - Number(b.n)).map(c => box(`Mediasi ${c.n == 2 ? 'II' : 'I'} · <span class="badge ${/^Berhasil/.test(c.hasil) ? 'ok' : /^(Belum|Mediasi ditunda|Ditunda)/.test(c.hasil) ? 'wr' : 'er'}">${esc(c.hasil || '–')}</span>`, kv([['Tanggal mediasi', D(c.ht)], ['Tempat', T(c.tm)], ['Kehadiran', `Penggugat: <b>${c.hadP ? 'hadir' : 'tidak hadir'}</b> · Tergugat: <b>${c.hadT ? 'hadir' : 'tidak hadir'}</b>`], ['Ket. ketidakhadiran', T(c.ket)], ['Mediator', orang(c.pw)], ['Saksi I', orang(c.s1)], ['Saksi II', orang(c.s2)], ['Catatan / kesimpulan', T(c.cat)], ['Penandatangan', ttd(c)]])
+      + ((c.qa || []).some(q => q.a) ? sub('Pelaksanaan mediasi') + qaBox(c.qa) : '')
+      + ((c.qaP || []).some(q => q.a) ? sub('BAP Mediasi · Penggugat') + qaBox(c.qaP) : '')
+      + ((c.qaT || []).some(q => q.a) ? sub('BAP Mediasi · Tergugat') + qaBox(c.qaT) : '')
+      + foto(c) + '<div style="margin-top:6px">' + meta(c) + '</div>')).join('') || none;
+  const tel = (rk.tel || []).map(c => box('Telaahan &amp; Rekomendasi', kv([['Tanggal telaahan', D(c.ts)], ['Ringkasan perkara', T(c.rs)], ['Keterangan penggugat', T(c.kpg)], ['Keterangan tergugat', T(c.ktg)], ['Hasil verifikasi', T(c.ver)], ['Upaya perdamaian', T(c.upy)], ['Hasil akhir', T(c.hsl)], ['Rekomendasi', T(c.rek)], ['Catatan petugas', T(c.cat)], ['Penandatangan', ttd(c)]]) + meta(c))).join('') || none;
+  const pl = (rk.pl || []).map(c => box('Pelimpahan', kv([['Nomor surat', T(c.no)], ['Tanggal surat', D(c.ts)], ['Kepada', T(c.kpd)], ['Ringkasan permasalahan', T(c.rs)], ['Hasil pemeriksaan', T(c.hp)], ['Hasil mediasi', T(c.hasil)], ['Rekomendasi Dinas', T(c.rek)], ['Lampiran', (c.lm || []).length ? (c.lm || []).map(i => '• ' + esc(LMP[i] || '')).join('<br>') : '<span class="mu">–</span>'], ['Penandatangan', ttd(c)]]) + meta(c))).join('') || none;
+  const JN = ['Dok. Pendukung', 'Panggilan I', 'Panggilan II', 'BAP Penggugat', 'BAP Tergugat', 'BA Mediasi I', 'BA Mediasi II', 'Surat Pernyataan', 'Telaahan', 'Pelimpahan'];
   const dk = JN.map(j => (r.dokumen || []).find(d => d.jenis === j)).filter(Boolean).map(d => `<button type="button" class="btn sm sec" data-doc="${esc(d.id)}">${esc(d.jenis)}</button>`).join(' ') || '<span class="mu">Belum ada dokumen scan.</span>';
-  const body = box('Data Laporan', kv([['Nomor laporan', T(k.no_laporan)], ['Tanggal laporan', D(k.tgl_laporan)], ['Nama ASN', `<b>${esc(k.nama)}</b>`], ['NIP', T(k.nip)], ['Pangkat / Gol.', T(k.pangkat)], ['Jabatan', T(k.jabatan)], ['Satuan pendidikan', T(k.sekolah)], ['Kedudukan ASN', T(k.peran)], ['Nama pasangan', T(k.pasangan)], ['Instansi pasangan', T(k.instansi_pasangan)], ['No. perkara', T(k.no_perkara)], ['Pengadilan', T(k.pengadilan)], ['Alasan / uraian', T(k.alasan)], ['Pelapor', T(k.pelapor)], ['Proses saat ini', `<span class="badge ${k.proses === 'Pelimpahan' ? 'ok' : 'wr'}">${esc(k.proses || '–')}</span>`], ['Dibuat / diubah', `<span class="mu">${esc(k.dibuat_oleh || '–')} · ${esc(k.diubah_pada || '')}</span>`]]))
-    + sec('Pemanggilan', (rk.pg || []).length) + pg + sec('Mediasi', (rk.md || []).length) + md + sec('Berita Acara Pemeriksaan (BAP)', (rk.bap || []).length) + bap
-    + sec('Pelimpahan', (rk.pl || []).length) + pl + sec('Dokumen scan (bertanda tangan)', (r.dokumen || []).length) + `<div style="margin:6px 0 4px">${dk}</div>`;
+  const vf = x.vf ? `${x.vok ? 'Lengkap' : 'Belum lengkap'}${x.vtgl ? ' · ' + esc(fmtDate(x.vtgl)) : ''}${x.vcat ? '<br>' + esc(x.vcat) : ''}` : '<span class="mu">Belum diverifikasi</span>';
+  const body = box('Data Laporan', kv([['Nomor laporan', T(k.no_laporan)], ['Tanggal laporan', D(k.tgl_laporan)], ['Nama ASN', `<b>${esc(k.nama)}</b>`], ['NIP', T(k.nip)], ['Pangkat / Gol.', T(k.pangkat)], ['Jabatan', T(k.jabatan)], ['Satuan pendidikan', T(k.sekolah)], ['Kedudukan ASN', T(k.peran)], ['Nama pasangan', T(k.pasangan)], ['Pekerjaan pasangan', T(x.kerjaP)], ['Instansi pasangan', T(k.instansi_pasangan)], ['Pihak yang mengajukan', T(x.pengaju)], ['Perkawinan', x.tglNikah ? `${esc(fmtDate(x.tglNikah))}${x.tmpNikah ? ' · ' + esc(x.tmpNikah) : ''}` : '<span class="mu">–</span>'], ['Jumlah anak', x.anak !== undefined && x.anak !== '' ? `${esc(x.anak)}${x.usiaAnak ? ' (' + esc(x.usiaAnak) + ')' : ''}` : '<span class="mu">–</span>'], ['Kondisi tempat tinggal', T(x.kondisiTT)], ['Permasalahan mulai', D(x.tglMasalah)], ['Gugatan diterima ASN', D(x.tgG)], ['No. perkara', T(k.no_perkara)], ['Pengadilan', T(k.pengadilan)], ['Alasan / uraian', T(k.alasan)], ['Kronologi', T(x.kronologi)], ['Pelapor', T(k.pelapor || x.pelapor)], ['Verifikasi berkas', vf], ['Proses saat ini', `<span class="badge ${k.proses === 'Selesai' ? 'ok' : 'wr'}">${esc(k.proses || '–')}</span>`], ['Dibuat / diubah', `<span class="mu">${esc(k.dibuat_oleh || '–')} · ${esc(k.diubah_pada || '')}</span>`]]))
+    + sec('Pemanggilan', (rk.pg || []).length) + pg + sec('BAP Klarifikasi', (rk.bap || []).length) + bap + sec('Mediasi', (rk.md || []).length) + md
+    + sec('Telaahan &amp; Rekomendasi', (rk.tel || []).length) + tel + sec('Pelimpahan', (rk.pl || []).length) + pl + sec('Dokumen scan (bertanda tangan)', (r.dokumen || []).length) + `<div style="margin:6px 0 4px">${dk}</div>`;
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="box" style="background:#fff;color:#0f172a;border-radius:14px;width:96vw;max-width:920px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden"><div class="mh" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #dbe4f3"><b>Mediasi Perceraian · ${esc(k.nama)}</b><button type="button" class="x" aria-label="Tutup" style="font-size:22px;background:none;border:0;cursor:pointer">×</button></div><div class="mb" style="padding:4px 16px 14px;overflow:auto">${body}</div><div class="mf" style="padding:10px 16px;border-top:1px solid #dbe4f3;text-align:right"><button type="button" class="btn sec" data-c>Tutup</button></div></div>`;
   document.body.appendChild(m);
