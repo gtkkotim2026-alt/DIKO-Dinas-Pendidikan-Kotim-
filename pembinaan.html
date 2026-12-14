@@ -176,7 +176,7 @@ for(const x of DB.bap){if(!(x.foto&&x.foto.length)){const v=await idbGet('foto:'
 /* data lama yang masih di localStorage dipindahkan sekali */
 const lg=DB.dok.some(x=>x.data)||DB.bap.some(x=>x.foto&&x.foto.length);BL=1;if(lg){await blobFlush();try{localStorage.setItem(K,lsJson())}catch(e){}}}
 catch(e){IDBOK=0}BL=1}
-function save(){try{localStorage.setItem(K,lsJson());blobFlush();setTimeout(pdFlush,0);return true}catch(e){alert('Penyimpanan browser penuh. Hapus dokumen lama atau unduh cadangan.');return false}}
+function save(){try{localStorage.setItem(K,lsJson());blobFlush();setTimeout(pdFlush,0);setTimeout(recFlush,1500);return true}catch(e){alert('Penyimpanan browser penuh. Hapus dokumen lama atau unduh cadangan.');return false}}
 const inp=(id,l,v='',t='text')=>`<label>${l}<input id="${id}" type="${t}" value="${h(v)}"></label>`;
 const ta=(id,l,v='',r=4)=>`<label>${l}<textarea id="${id}" rows="${r}">${h(v)}</textarea></label>`;
 const sel=(id,l,o,v,ex='')=>`<label>${l}<select id="${id}" ${ex}>${o.map(x=>{const[a,b]=Array.isArray(x)?x:[x,x];return`<option value="${h(a)}"${a==v?' selected':''}>${h(b)}</option>`}).join('')}</select></label>`;
@@ -202,11 +202,11 @@ $('#print').innerHTML=PV.k?'<style>@page{size:auto;margin:0}#print .docx-wrapper
 addEventListener('keydown',e=>{if(e.key==='Escape'&&PV)pvClose()});
 const adv=(id,s)=>{const l=DB.lap.find(a=>a.id==id);if(l&&ST.indexOf(s)>ST.indexOf(l.status)){l.status=s;l.sy=0}};
 const TK={pg:'panggil',bap:'bap',pn:'pern',pl:'limpah'};
-const rowH=(t,s,pr,k,id,wf,ex)=>{const r=`<div class="row"${ex?' style="border:0;padding-bottom:6px"':''}><div><b>${h(t)}</b><small>${h(s)}</small></div><div>${pr?`<button class="ghost" onclick="${pr}('${id}')">Pratinjau</button>`:''}${wf&&hasT(TK[k])?`<button class="ghost" onclick="${wf}('${id}')">Word</button>`:''}<button class="ghost red" onclick="del('${k}','${id}')">Hapus</button></div></div>`;return ex?`<div style="border-bottom:1px solid var(--ln);padding-bottom:12px">${r}${ex}</div>`:r};
+const rowH=(t,s,pr,k,id,wf,ex)=>{const r=`<div class="row"${ex?' style="border:0;padding-bottom:6px"':''}><div><b>${h(t)}</b><small>${h(s)}</small>${who(k,id)}</div><div>${pr?`<button class="ghost" onclick="${pr}('${id}')">Pratinjau</button>`:''}${wf&&hasT(TK[k])?`<button class="ghost" onclick="${wf}('${id}')">Word</button>`:''}<button class="ghost red" onclick="del('${k}','${id}')">Hapus</button></div></div>`;return ex?`<div style="border-bottom:1px solid var(--ln);padding-bottom:12px">${r}${ex}</div>`:r};
 const delSrv=(k,id)=>{const q=DB.sdel||(DB.sdel=[]);
 if(k=='dok'){const d=DB.dok.find(a=>a.id==id);if(d&&d.sy&&!d.er&&pdJ(d.jn))q.push({lp:d.lp,j:pdJ(d.jn)})}
 if(k=='bap'){const b=DB.bap.find(a=>a.id==id);if(b)for(let i=1;i<=(b.fn||0);i++)q.push({lp:b.lp,j:'Dokumentasi '+i})}};
-const del=(k,id)=>{if(confirm('Hapus data ini?')){delSrv(k,id);DB[k]=DB[k].filter(a=>a.id!=id);if(k=='lap')['pg','bap','pn','pl','dok'].forEach(x=>DB[x]=DB[x].filter(a=>a.lp!=id));save();render()}};
+const del=(k,id)=>{if(confirm('Hapus data ini?')){delRec(k,id);delSrv(k,id);DB[k]=DB[k].filter(a=>a.id!=id);if(k=='lap')['pg','bap','pn','pl','dok'].forEach(x=>DB[x]=DB[x].filter(a=>a.lp!=id));save();render()}};
 const lst=(k,f,pr)=>DB[k].length?DB[k].map(f).join(''):'<div class="empty">Belum ada data.</div>';
 const pg=(t,s,body)=>`<p class="sub">${s}</p>${body}`;
 let ed=null,sl='',pEd=null;
@@ -242,7 +242,7 @@ async function loadGuru(force){
   if(GR.rows&&GR.peg){const v={t:Date.now(),guru:GR.rows,peg:GR.peg};try{IDBOK?await idbSet(CK,v):localStorage.setItem(CK,JSON.stringify(v))}catch(e){}}
   render();
 }
-async function loginDiko(){try{const r=await api('login',{username:g('gu'),password:g('gp')});GR.tk=r.token;GR.user=r.user||null;GR.refs=r.refs||[];sessionStorage.setItem('pdtk',r.token);sessionStorage.setItem('pdus',JSON.stringify(GR.user));$('#lgm').hidden=true;$('#gp').value='';sessionStorage.setItem('pdrf',JSON.stringify(GR.refs));GR.rows=null;GR.peg=null;GR.err=GR.errP='';render();loadGuru(1);loadTpl();loadFromServer()}catch(e){alert(e.message)}}
+async function loginDiko(){try{const r=await api('login',{username:g('gu'),password:g('gp')});GR.tk=r.token;GR.user=r.user||null;GR.refs=r.refs||[];sessionStorage.setItem('pdtk',r.token);sessionStorage.setItem('pdus',JSON.stringify(GR.user));$('#lgm').hidden=true;$('#gp').value='';sessionStorage.setItem('pdrf',JSON.stringify(GR.refs));GR.rows=null;GR.peg=null;GR.err=GR.errP='';render();loadGuru(1);loadTpl();startRec();setLoad()}catch(e){alert(e.message)}}
 async function logoutDiko(){try{await api('logout')}catch(e){}
 GR.user=null;GR.tk=null;GR.rows=null;GR.peg=null;['pdus','pdtk','pdrf','tk'].forEach(k=>sessionStorage.removeItem(k));location.replace('index.html')}
 function cariGuru(q){q=q.trim().toLowerCase();const b=$('#gr');if(q.length<2||!GR.rows){b.innerHTML='';return}
@@ -298,7 +298,7 @@ for(let i=0;i<fs.length&&ok;i++){const m=/^data:([^;]+);base64,(.*)$/.exec(fs[i]
 try{await api('pdUpload',{kasus_id:b.lp,jenis:'Dokumentasi '+(i+1),file_name:'Dokumentasi '+(i+1)+'.jpg',mime:m[1],file_base64:m[2]})}catch(e){ok=0;er=er||e.message}}
 for(let i=fs.length;i<on&&ok;i++){try{await api('pdDokHapus',{kasus_id:b.lp,jenis:'Dokumentasi '+(i+1)})}catch(e){ok=0;er=er||e.message}}
 if(ok){b.fsig=sigF(b);b.fn=fs.length;ch=1}}
-}finally{PDF=0;if(ch)try{localStorage.setItem(K,lsJson())}catch(e){}
+}finally{PDF=0;setTimeout(recFlush,0);if(ch)try{localStorage.setItem(K,lsJson())}catch(e){}
 if(er)synMsg('⚠ Sinkron ke DIKO tertunda: '+er,0);else if(ch)synMsg('☁ Tersinkron ke DIKO',1)}}
 /* buka berkas yang hanya ada di server (mis. diunggah dari komputer lain) */
 async function getDok(id){const x=DB.dok.find(a=>a.id==id);if(!x)return;
@@ -310,7 +310,7 @@ const P={
 lap(){const x=DB.lap.find(a=>a.id==ed)||{};return pg('Laporan Tindakan Disiplin','Awal proses: laporan → pemanggilan I → pemanggilan II → pelimpahan.',`<div class="grid"><section class="card"><h2>${ed?'Ubah':'Input'} Laporan</h2>${gpick()}
 ${inp('no','Nomor laporan',x.no)}${inp('tg','Tanggal laporan',x.tgl||today,'date')}${inp('nm','Nama guru',x.nama)}<div class="r2">${inp('nip','NIP',x.nip)}${inp('pk','Pangkat/Gol.',x.pangkat)}</div>${inp('jb','Jabatan',x.jabatan)}${inp('st','Status kepegawaian (PNS/PPPK)',x.statusPeg)}${inp('sk','Satuan pendidikan',x.sekolah)}${inp('pl','Jenis pelanggaran',x.pelanggaran)}${ta('ur','Uraian kejadian',x.uraian)}${inp('pp','Pelapor',x.pelapor)}${sel('stp','Proses',ST,x.status||ST[0])}
 <div class="act"><button onclick="saveLap()">Simpan</button>${ed?'<button class="ghost" onclick="ed=null;render()">Batal</button>':''}</div></section>
-<section class="card"><h2>Daftar Laporan (${DB.lap.length})</h2>${lst('lap',x=>`<div class="row"><div><b>${h(x.nama)}</b> <span class="b s${ST.indexOf(x.status)}">${x.status}</span><small>${h(x.pelanggaran)} · ${tgl(x.tgl)}</small></div><div><button class="ghost" onclick="ed='${x.id}';render()">Ubah</button><button class="ghost red" onclick="del('lap','${x.id}')">Hapus</button></div></div>`)}</section></div>`)},
+<section class="card"><h2>Daftar Laporan (${DB.lap.length})</h2>${lst('lap',x=>`<div class="row"><div><b>${h(x.nama)}</b> <span class="b s${ST.indexOf(x.status)}">${x.status}</span><small>${h(x.pelanggaran)} · ${tgl(x.tgl)}</small>${who('lap',x.id)}</div><div><button class="ghost" onclick="ed='${x.id}';render()">Ubah</button><button class="ghost red" onclick="del('lap','${x.id}')">Hapus</button></div></div>`)}</section></div>`)},
 pg(){return pg('Pemanggilan','Isian tersimpan dan dicetak sesuai template (menu 6).',`<div class="grid"><section class="card"><h2>Input Pemanggilan</h2>${sel('lp','Laporan',lapO(),'')}${sel('ke','Pemanggilan ke',['I','II'],'I')}${inp('no','Nomor surat','800.1.6.2/        /DISDIK-5/2026')}${inp('ts','Tanggal surat',today,'date')}${inp('ht','Hari/tanggal menghadap','','date')}<div class="r2"><label>Pukul – jam (WIB)<select id="jh">${nopt(24,'09')}</select></label><label>Menit<select id="jmn">${nopt(60,'00')}</select></label></div>${inp('tm','Tempat','Ruang Bidang Pembinaan Ketenagaan')}${sel('sg','Penandatangan',penO(),DB.penDef)}<button onclick="savePg()">Simpan</button></section>
 <section class="card"><h2>Tersimpan</h2>${lst('pg',r=>rowH(`Pemanggilan ${r.ke} – ${L(r.lp).nama}`,`${r.no} · ${hari(r.ht)}`,'prPg','pg',r.id,'wPg'))}</section></div>`)},
 bap(){const l=L(sl),qs=DB.tpl.bapQ.split('\n').filter(Boolean),pr=(p,t,n='',j='',np='')=>`<div style="background:#f8fafc;border:1px solid var(--ln);border-radius:10px;padding:10px;margin-bottom:10px">${pegBox(p)}<div class="r2">${inp(p+'n','Nama '+t,n)}${inp(p+'j','Jabatan',j)}</div>${inp(p+'p','NIP',np)}</div>`;
@@ -322,7 +322,7 @@ pn(){const l=L(sl);return pg('Surat Pernyataan','Guru menyatakan tidak akan meng
 pl(){return pg('Surat Pelimpahan ke BKPSDM','Dicetak sesuai template (menu 8).',`<div class="grid"><section class="card"><h2>Input Pelimpahan</h2>${sel('lp','Laporan',lapO(),'')}${inp('no','Nomor surat')}${inp('ts','Tanggal surat',today,'date')}${inp('lamp','Lampiran','1 (satu) berkas')}${inp('kpd','Kepada',C.KEPADA_PELIMPAHAN||'')}${sel('sg','Penandatangan',penO(),DB.penDef)}<button onclick="savePl()">Simpan</button></section>
 <section class="card"><h2>Tersimpan</h2>${lst('pl',r=>rowH('Pelimpahan – '+L(r.lp).nama,`${r.no} · ${tgl(r.ts)}`,'prPl','pl',r.id,'wPl'))}</section></div>`)},
 tp:()=>tpl('panggil','Template Surat Pemanggilan',['no_surat','panggilan_ke','hari_tgl','jam','tempat']),
-tb(){return pg('Template BAP','Teks pembuka BAP dan daftar pertanyaan (satu pertanyaan per baris).',`<div class="card one">${dxBox('bap')}${chips(['pw_nama','pw_nip','pw_jabatan','s1_nama','s1_nip','s1_jabatan','s2_nama','s2_nip','s2_jabatan','hari_tgl','tempat','daftar_qa'])}${ta('t1','Teks BAP',DB.tpl.bap,16)}${ta('t2','Pertanyaan otomatis',DB.tpl.bapQ,8)}<div class="act"><button onclick="saveT('bap','t1');saveT('bapQ','t2')">Simpan</button><button class="ghost" onclick="DB.tpl.bap=D.bap;DB.tpl.bapQ=D.bapQ;save();render()">Kembalikan default</button></div></div>`)},
+tb(){return pg('Template BAP','Teks pembuka BAP dan daftar pertanyaan (satu pertanyaan per baris).',`<div class="card one">${dxBox('bap')}${chips(['pw_nama','pw_nip','pw_jabatan','s1_nama','s1_nip','s1_jabatan','s2_nama','s2_nip','s2_jabatan','hari_tgl','tempat','daftar_qa'])}${ta('t1','Teks BAP',DB.tpl.bap,16)}${ta('t2','Pertanyaan otomatis',DB.tpl.bapQ,8)}<div class="act"><button onclick="saveT('bap','t1');saveT('bapQ','t2')">Simpan</button><button class="ghost" onclick="DB.tpl.bap=D.bap;DB.tpl.bapQ=D.bapQ;save();setPush();render()">Kembalikan default</button></div></div>`)},
 tpn:()=>tpl('pern','Template Surat Pernyataan',['isi'],'<small style="display:block;color:var(--mu);margin:-6px 0 10px">Kode khusus di Word: {{isi}} = isi pernyataan, selain kode data guru &amp; penandatangan.</small>'),
 tl:()=>tpl('limpah','Template Surat Pelimpahan',['no_surat','lampiran','kepada']),
 ttd(){const t=DB.ttd,x=DB.pen.find(a=>a.id==pEd)||{};return pg('Penandatangan Surat Dinas','Kop surat dan daftar penandatangan (Kepala Dinas, Sekretaris, a.n. Kepala Dinas, dst.) yang dapat dipilih pada setiap dokumen.',`<div class="grid"><section class="card"><h2>Kop &amp; Kota</h2>${inp('i1','Kop baris 1',t.i1)}${inp('i2','Kop baris 2 (instansi)',t.i2)}${inp('al','Alamat kop',t.alamat)}${inp('ko','Kota penandatanganan',t.kota)}<button onclick="saveTtd()">Simpan</button></section>
@@ -337,20 +337,20 @@ function userBox(){const u=GR.user,n=u?u.nama:'Belum masuk',sub=u?(RL[u.role]||u
 $('#usr').innerHTML=`<div class="um" onclick="$('#umm').classList.toggle('on')">${u&&u.foto?`<img class="av" src="${h(u.foto)}" alt="">`:`<span class="av">${h((n[0]||'?').toUpperCase())}</span>`}<div><b>${h(n)}</b><small>${h(sub)}</small></div><span>⌄</span></div><div id="umm" class="mm">${u&&(u.role=='superadmin'||u.role=='admin_dinas')?'<a href="index.html">← Kembali ke DIKO</a>':''}${u?'<a onclick="logoutDiko()">🚪 Keluar</a>':'<a onclick="openLogin()">🔑 Masuk DIKO</a>'}<a onclick="exp()">⬇ Cadangan data</a><a onclick="$('#imp').click()">⬆ Pulihkan data</a></div>`}
 addEventListener('click',e=>{if(!e.target.closest('#usr')){const m=$('#umm');m&&m.classList.remove('on')}});
 const chips=a=>`<div class="chips">${['nama','nip','pangkat','jabatan','sekolah','pelanggaran','status_peg','tgl_laporan','tgl_surat','kota','ttd_nama','ttd_nip','ttd_pangkat','ttd_jabatan',...a].map(c=>`<code>{{${c}}}</code>`).join('')}</div>`;
-function tpl(k,t,a,nt=''){return pg(t,'Gunakan kode berikut; akan diisi otomatis dari data laporan.',`<div class="card one">${dxBox(k)}${nt}${chips(a)}${ta('t1','Template teks (cadangan, dipakai bila template Word belum diunggah)',DB.tpl[k],20)}<div class="act"><button onclick="saveT('${k}','t1')">Simpan</button><button class="ghost" onclick="DB.tpl['${k}']=D['${k}'];save();render()">Kembalikan default</button></div></div>`)}
-function saveT(k,id){DB.tpl[k]=g(id);if(save())alert('Template tersimpan.')}
-function saveTtd(){DB.ttd={...DB.ttd,i1:g('i1'),i2:g('i2'),alamat:g('al'),kota:g('ko')};if(save())alert('Tersimpan.')}
+function tpl(k,t,a,nt=''){return pg(t,'Gunakan kode berikut; akan diisi otomatis dari data laporan.',`<div class="card one">${dxBox(k)}${nt}${chips(a)}${ta('t1','Template teks (cadangan, dipakai bila template Word belum diunggah)',DB.tpl[k],20)}<div class="act"><button onclick="saveT('${k}','t1')">Simpan</button><button class="ghost" onclick="DB.tpl['${k}']=D['${k}'];save();setPush();render()">Kembalikan default</button></div></div>`)}
+function saveT(k,id){DB.tpl[k]=g(id);if(save()){setPush();alert('Template tersimpan.')}}
+function saveTtd(){DB.ttd={...DB.ttd,i1:g('i1'),i2:g('i2'),alamat:g('al'),kota:g('ko')};if(save()){setPush();alert('Tersimpan.')}}
 function savePen(){const x={id:pEd||uid(),lb:g('ptl').trim(),an:g('pta').trim(),jab:g('ptj').trim(),nama:g('ptn').trim(),nip:g('ptp').trim(),pangkat:g('ptk').trim()};
 if(!x.jab||!x.nama)return alert('Jabatan dan nama penandatangan wajib diisi.');x.lb=x.lb||(x.an?x.an+' — '+x.jab:x.jab);
-pEd?DB.pen[DB.pen.findIndex(a=>a.id==pEd)]=x:DB.pen.push(x);pEd=null;save();render()}
-function setPenDef(id){DB.penDef=id;save();render()}
-function delPen(id){if(DB.pen.length<2)return alert('Minimal harus ada satu penandatangan.');if(!confirm('Hapus penandatangan ini? Dokumen lama yang memakainya akan memakai penandatangan default.'))return;DB.pen=DB.pen.filter(a=>a.id!=id);mig();save();render()}
-function saveLap(){if(!g('nm')||!g('pl'))return alert('Nama guru dan jenis pelanggaran wajib diisi.');const x={id:ed||uid(),no:g('no'),tgl:g('tg'),nama:g('nm'),nip:g('nip'),pangkat:g('pk'),jabatan:g('jb'),sekolah:g('sk'),statusPeg:g('st'),pelanggaran:g('pl'),uraian:g('ur'),pelapor:g('pp'),status:g('stp')};ed?DB.lap[DB.lap.findIndex(a=>a.id==ed)]=x:DB.lap.push(x);ed=null;save();render()}
+pEd?DB.pen[DB.pen.findIndex(a=>a.id==pEd)]=x:DB.pen.push(x);pEd=null;save();setPush();render()}
+function setPenDef(id){DB.penDef=id;save();setPush();render()}
+function delPen(id){if(DB.pen.length<2)return alert('Minimal harus ada satu penandatangan.');if(!confirm('Hapus penandatangan ini? Dokumen lama yang memakainya akan memakai penandatangan default.'))return;DB.pen=DB.pen.filter(a=>a.id!=id);mig();save();setPush();render()}
+function saveLap(){if(!g('nm')||!g('pl'))return alert('Nama guru dan jenis pelanggaran wajib diisi.');const x={id:ed||uid(),no:g('no'),tgl:g('tg'),nama:g('nm'),nip:g('nip'),pangkat:g('pk'),jabatan:g('jb'),sekolah:g('sk'),statusPeg:g('st'),pelanggaran:g('pl'),uraian:g('ur'),pelapor:g('pp'),status:g('stp')};stampLap(x);ed?DB.lap[DB.lap.findIndex(a=>a.id==ed)]=x:DB.lap.push(x);ed=null;save();render()}
 const need=()=>g('lp')||(alert('Pilih laporan terlebih dahulu.'),0);
-function savePg(){const lp=need();if(!lp)return;if(!g('ht')&&!confirm('Hari/tanggal menghadap belum diisi, sehingga akan tercetak "…". Tetap simpan?'))return;DB.pg.push({id:uid(),lp,ke:g('ke'),no:g('no'),ts:g('ts'),ht:g('ht'),jm:g('jh')+'.'+g('jmn')+' WIB',tm:g('tm'),sg:g('sg')});adv(lp,'Pemanggilan '+g('ke'));save();render()}
-function saveBap(){const lp=need();if(!lp)return;const qs=DB.tpl.bapQ.split('\n').filter(Boolean);DB.bap.push({id:uid(),lp,sg:g('sg'),ht:g('ht'),tm:g('tm'),pw:{n:g('pwn'),j:g('pwj'),nip:g('pwp')},s1:{n:g('s1n'),j:g('s1j'),nip:g('s1p')},s2:{n:g('s2n'),j:g('s2j'),nip:g('s2p')},qa:qs.map((q,i)=>({q:fill(q,lm(L(lp))),a:g('a'+i)}))});save();sl='';render()}
-function savePn(){const lp=need();if(!lp)return;DB.pn.push({id:uid(),lp,tg:g('tg'),tx:g('tx'),sg:g('sg')});save();sl='';render()}
-function savePl(){const lp=need();if(!lp)return;DB.pl.push({id:uid(),lp,no:g('no'),ts:g('ts'),lamp:g('lamp'),kpd:g('kpd'),sg:g('sg')});adv(lp,'Pelimpahan');save();render()}
+function savePg(){const lp=need();if(!lp)return;if(!g('ht')&&!confirm('Hari/tanggal menghadap belum diisi, sehingga akan tercetak "…". Tetap simpan?'))return;DB.pg.push({id:uid(),lp,ke:g('ke'),no:g('no'),ts:g('ts'),ht:g('ht'),jm:g('jh')+'.'+g('jmn')+' WIB',tm:g('tm'),sg:g('sg')});stampLast(DB.pg);adv(lp,'Pemanggilan '+g('ke'));save();render()}
+function saveBap(){const lp=need();if(!lp)return;const qs=DB.tpl.bapQ.split('\n').filter(Boolean);DB.bap.push({id:uid(),lp,sg:g('sg'),ht:g('ht'),tm:g('tm'),pw:{n:g('pwn'),j:g('pwj'),nip:g('pwp')},s1:{n:g('s1n'),j:g('s1j'),nip:g('s1p')},s2:{n:g('s2n'),j:g('s2j'),nip:g('s2p')},qa:qs.map((q,i)=>({q:fill(q,lm(L(lp))),a:g('a'+i)}))});stampLast(DB.bap);save();sl='';render()}
+function savePn(){const lp=need();if(!lp)return;DB.pn.push({id:uid(),lp,tg:g('tg'),tx:g('tx'),sg:g('sg')});stampLast(DB.pn);save();sl='';render()}
+function savePl(){const lp=need();if(!lp)return;DB.pl.push({id:uid(),lp,no:g('no'),ts:g('ts'),lamp:g('lamp'),kpd:g('kpd'),sg:g('sg')});stampLast(DB.pl);adv(lp,'Pelimpahan');save();render()}
 const rdURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onerror=()=>rej(Error('Gagal membaca berkas'));r.onload=()=>res(r.result);r.readAsDataURL(f)});
 /* gambar apa pun (JPG/PNG/WebP/HEIC bila didukung browser) -> JPEG, sisi terpanjang maks. px; server hanya menerima PDF/JPG/PNG */
 function imgJpeg(f,px,q=.85){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('Berkas bukan gambar yang valid'))};
@@ -516,25 +516,86 @@ const wBap=id=>{const r=DB.bap.find(a=>a.id==id);wd('bap',mBap(r),`BAP - ${L(r.l
 const mPn=r=>({...lm(L(r.lp)),...tm(r.sg),...kt(),tgl_surat:tgl(r.tg),isi:r.tx});
 const wPn=id=>{const r=DB.pn.find(a=>a.id==id);wd('pern',mPn(r),`Pernyataan - ${L(r.lp).nama}`)};
 const wPl=id=>{const r=DB.pl.find(a=>a.id==id);wd('limpah',mPl(r),`Pelimpahan - ${L(r.lp).nama}`)};
-function upTpl(k,i){const f=i.files[0];if(!f)return;if(f.size>1e6)return alert('Ukuran template maksimal 1 MB.');const r=new FileReader();r.onload=async()=>{
+function upTpl(k,i){const f=i.files[0];if(!f)return;if(!canTpl()){i.value='';return alert('Hanya Super Admin dan Admin Dinas yang dapat mengunggah template.')}if(!/\.docx$/i.test(f.name)){i.value='';return alert('File harus berformat .docx')}if(f.size>1e6){i.value='';return alert('Ukuran template maksimal 1 MB.')}const r=new FileReader();r.onload=async()=>{
   try{await api('tplUpload',{jenis:k,file_base64:r.result.split(',')[1],nama:f.name});alert('Template tersimpan di server.');await loadTpl()}
   catch(e){alert(e.message)}
 };r.readAsDataURL(f)}
+/* ===== Pengaturan bersama (kop, penandatangan, teks template, pertanyaan BAP) disimpan di SERVER =====
+   Cukup diinput sekali oleh satu admin; admin lain otomatis memakai isian yang sama. */
+const SETK=['panggil','bap','bapQ','pern','limpah'];let SETT=0;
+const canSet=()=>!!GR.user&&['superadmin','admin_dinas','admin_pembinaan'].includes(GR.user.role);
+function setPayload(){const set={ttd:JSON.stringify({i1:DB.ttd.i1,i2:DB.ttd.i2,alamat:DB.ttd.alamat,kota:DB.ttd.kota})};
+SETK.forEach(k=>{set['tpl_'+k]=DB.tpl[k]||''});
+return{set,pen:DB.pen.map(x=>({id:x.id,lb:x.lb,an:x.an,jab:x.jab,nama:x.nama,nip:x.nip,pangkat:x.pangkat,def:x.id==DB.penDef?1:0}))}}
+function setPush(){if(!GR.tk)return synMsg('⚠ Belum masuk DIKO: pengaturan hanya tersimpan di browser ini',0);
+if(!canSet())return synMsg('⚠ Peran Anda tidak dapat menyimpan pengaturan ke server',0);
+clearTimeout(SETT);SETT=setTimeout(async()=>{try{await api('pdSetSave',setPayload());synMsg('☁ Pengaturan tersimpan di server',1)}catch(e){synMsg('⚠ Pengaturan belum tersimpan di server: '+e.message,0)}},400)}
+async function setLoad(){if(!GR.tk)return;
+try{const r=await api('pdSetGet');
+if(!r.ada){if(canSet())setPush();return}   /* server masih kosong: isian di browser ini dikirim sekali sebagai awal */
+const s=r.set||{};
+if(s.ttd){try{DB.ttd={...DB.ttd,...JSON.parse(s.ttd)}}catch(e){}}
+SETK.forEach(k=>{const v=s['tpl_'+k];if(typeof v==='string'&&v!=='')DB.tpl[k]=v});
+if(r.pen&&r.pen.length){DB.pen=r.pen.map(p=>({id:p.id,lb:p.lb,an:p.an,jab:p.jab,nama:p.nama,nip:p.nip,pangkat:p.pangkat}));const d=r.pen.find(p=>p.def);DB.penDef=d?d.id:r.pen[0].id}
+save();render()}catch(e){synMsg('⚠ Gagal memuat pengaturan dari server: '+e.message,0)}}
+/* ===== Isian lengkap (laporan, pemanggilan, BAP, pernyataan, pelimpahan) tersimpan di SERVER + keterangan pembuat =====
+   Satu rekaman per data. Perubahan dikirim otomatis; admin lain memuatnya saat membuka modul. */
+const RT=['lap','pg','bap','pn','pl'],EXK=new Set(['sy','ry','rsig','rv','foto','fsig','fn','er','data']);
+const rsg=x=>JSON.stringify(x,(k,v)=>EXK.has(k)?undefined:v);
+const meta=()=>({by:(GR.user||{}).username||'',byn:(GR.user||{}).nama||'',at:new Date().toISOString()});
+const stampLast=a=>{const o=a[a.length-1],m=meta();o.by=m.by;o.byn=m.byn;o.at=m.at};
+function stampLap(x){const m=meta(),o=ed&&DB.lap.find(a=>a.id==ed);
+if(o){x.by=o.by;x.byn=o.byn;x.at=o.at;x.eby=m.by;x.ebyn=m.byn;x.eat=m.at}else{x.by=m.by;x.byn=m.byn;x.at=m.at}}
+const fdt=v=>{if(!v)return'';const d=new Date(String(v).replace(' ','T'));return isNaN(d)?h(v):d.toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+const who=(k,id)=>{const o=(DB[k]||[]).find(a=>a.id==id);if(!o)return'';
+return `<small>✍ Dibuat oleh <b>${h(o.byn||o.by||'(belum tercatat)')}</b>${o.at?' · '+fdt(o.at):''}${o.ebyn?` · diubah oleh ${h(o.ebyn)}${o.eat?' · '+fdt(o.eat):''}`:''}</small>`};
+const delRec=(k,id)=>{if(RT.includes(k))(DB.sdel2||(DB.sdel2=[])).push({id,t:k})};
+let RFL=0;
+async function recFlush(){if(RFL||!GR.tk||!BL||!canSet())return;
+const q=DB.sdel2||(DB.sdel2=[]),dirty=[];
+RT.forEach(t=>DB[t].forEach(x=>{if(rsg(x)!==x.rsig&&(t==='lap'||(DB.lap.find(a=>a.id==x.lp)||{}).sy))dirty.push([t,x])}));
+if(!q.length&&!dirty.length)return;
+RFL=1;let ch=0,er='';
+try{
+for(const d of q.slice()){try{await api('pdRekDelete',{id:d.id,t:d.t});DB.sdel2=DB.sdel2.filter(y=>y!==d);ch=1}catch(e){er=er||e.message}}
+for(let i=0;i<dirty.length;i+=10){const part=dirty.slice(i,i+10);
+try{const r=await api('pdRekSave',{recs:part.map(([t,x])=>({id:x.id,lp:t==='lap'?x.id:x.lp,t,data:rsg(x)}))}),m={};(r.rows||[]).forEach(y=>{m[y.id]=y});
+part.forEach(([t,x])=>{const y=m[x.id]||{};if(!x.by&&y.dibuat_oleh){x.by=y.dibuat_oleh;x.byn=y.dibuat_nama;x.at=y.dibuat_pada}x.rsig=rsg(x);if(y.diubah_pada)x.rv=y.diubah_pada});ch=1}
+catch(e){er=er||e.message}}
+}finally{RFL=0;if(ch)try{localStorage.setItem(K,lsJson())}catch(e){}
+if(er)synMsg('⚠ Isian belum tersimpan di server: '+er,0);else if(ch){synMsg('☁ Isian tersimpan di server',1);render()}}}
+async function recLoad(){if(!GR.tk)return;
+try{const r=await api('pdRekList'),gone=new Set((DB.sdel2||[]).map(y=>y.id)),seen=new Set();let ch=0;
+const rows=(r.rows||[]).filter(s=>RT.includes(s.jenis)).sort((a,b)=>(a.jenis==='lap'?0:1)-(b.jenis==='lap'?0:1));
+rows.forEach(s=>{seen.add(s.id);if(gone.has(s.id)||gone.has(s.kasus_id))return;let d;try{d=JSON.parse(s.data)}catch(e){return}
+const own={by:s.dibuat_oleh,byn:s.dibuat_nama,at:s.dibuat_pada,eby:s.diubah_oleh,ebyn:s.diubah_nama,eat:s.diubah_pada};
+if(own.eby===own.by&&own.eat===own.at){own.eby=own.ebyn=own.eat=undefined}
+const arr=DB[s.jenis],i=arr.findIndex(a=>a.id===s.id),mk=()=>{const o={...d,id:s.id,lp:s.jenis==='lap'?undefined:s.kasus_id,...own,rv:s.diubah_pada};if(s.jenis==='lap'){delete o.lp;o.sy=1}else if(!o.lp)o.lp=s.kasus_id;return o};
+if(i<0){if(s.jenis!=='lap'&&!DB.lap.find(a=>a.id===s.kasus_id))return;const o=mk();o.rsig=rsg(o);arr.push(o);ch=1}
+else{const x=arr[i];if(rsg(x)===x.rsig&&x.rv!==s.diubah_pada){const o=mk();['foto','fsig','fn','sy'].forEach(k=>{if(x[k]!==undefined&&!(k==='sy'&&s.jenis!=='lap'))o[k]=x[k]});if(s.jenis==='lap')o.sy=1;o.rsig=rsg(o);arr[i]=o;ch=1}}});
+/* data yang sudah pernah di server tetapi kini tidak ada (dihapus admin lain) dibuang dari browser ini bila tidak ada perubahan lokal */
+const hilang=t=>DB[t].filter(x=>x.rv&&rsg(x)===x.rsig&&!seen.has(x.id)&&!gone.has(x.id));
+const hl=hilang('lap').map(x=>x.id);
+if(hl.length){hl.forEach(id=>{['pg','bap','pn','pl','dok'].forEach(t=>DB[t]=DB[t].filter(a=>a.lp!=id))});DB.lap=DB.lap.filter(x=>!hl.includes(x.id));ch=1}
+['pg','bap','pn','pl'].forEach(t=>{const g2=hilang(t).map(x=>x.id);if(g2.length){DB[t]=DB[t].filter(x=>!g2.includes(x.id));ch=1}});
+if(ch){save();render()}}catch(e){synMsg('⚠ Gagal memuat isian dari server: '+e.message,0)}}
+async function startRec(){await recLoad();await loadFromServer();recFlush()}
+setInterval(()=>{if(GR.tk){pdFlush();recFlush()}},60000);
+let TPLERR='';
 async function loadTpl(){
-  try{
-    const r = await api('tplList');
-    DB.serverTpl = r.templates || [];
-  }catch(e){
-    console.error('Gagal memuat template:', e);
-    DB.serverTpl = [];
-  }
+  try{const r=await api('tplList');DB.serverTpl=r.templates||[];TPLERR=''}
+  catch(e){TPLERR=e.message||'Tidak diketahui';console.error('Gagal memuat template:',e)}
   render();
 }
+const canTpl=()=>!!GR.user&&['superadmin','admin_dinas'].includes(GR.user.role);
 const dxBox=k=>{
-  const has = hasT(k);
-  return `<div style="border:1px dashed #94a3b8;border-radius:10px;padding:12px;margin-bottom:14px"><b style="font-size:12px">Template Word (.docx) — tersimpan di Google Drive</b>${has?`<div class="row"><div><b>${k}.docx</b><small>Tersedia di semua perangkat</small></div><div><button class="ghost red" onclick="delTpl('${k}')">Hapus</button></div></div>`:'<small style="display:block;color:var(--mu);margin:4px 0">Belum ada. Unggah file .docx.</small>'}<input type="file" accept=".docx" onchange="upTpl('${k}',this)"></div>`;
+  const has=hasT(k),ok=canTpl();
+  const st=(TPLERR&&!has)?`<div class="row"><div><b style="color:#b91c1c">Gagal memuat daftar template dari server</b><small>${h(TPLERR)}</small></div><div><button class="ghost" onclick="loadTpl()">Coba lagi</button></div></div>`
+   :has?`<div class="row"><div><b>${k}.docx</b><small>Tersimpan di server · dipakai semua admin</small></div><div>${ok?`<button class="ghost red" onclick="delTpl('${k}')">Hapus</button>`:''}</div></div>`
+   :'<small style="display:block;color:var(--mu);margin:4px 0">Belum ada template Word.</small>';
+  return `<div style="border:1px dashed #94a3b8;border-radius:10px;padding:12px;margin-bottom:14px"><b style="font-size:12px">Template Word (.docx) — tersimpan di server</b>${st}${ok?`<input type="file" accept=".docx" onchange="upTpl('${k}',this)">`:'<small style="display:block;color:var(--mu);margin-top:6px">Hanya Super Admin dan Admin Dinas yang dapat mengunggah atau menghapus template.</small>'}</div>`;
 };
-async function delTpl(k){if(!confirm('Hapus template dari server?'))return;try{await api('tplDelete',{jenis:k});alert('Dihapus');await loadTpl()}catch(e){alert(e.message)}}
+async function delTpl(k){if(!canTpl())return alert('Hanya Super Admin dan Admin Dinas yang dapat menghapus template.');if(!confirm('Hapus template dari server?'))return;try{await api('tplDelete',{jenis:k});alert('Dihapus');await loadTpl()}catch(e){alert(e.message)}}
 async function getTpl(k){const r=await api('tplGet',{jenis:k});return r.b64}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB)],{type:'application/json'}));a.download='pembinaan-disiplin-'+today+'.json';a.click()}
 function imp(i){const f=i.files[0];if(!f||!confirm('Data saat ini akan diganti dengan cadangan. Lanjutkan?'))return;const r=new FileReader();r.onload=()=>{try{DB=JSON.parse(r.result);DB.tpl={...D,...DB.tpl};mig();save();render()}catch(e){alert('File cadangan tidak valid.')}};r.readAsText(f)}
@@ -550,7 +611,7 @@ async function loadFromServer() {
     if (r.rows && r.rows.length) {
       let ch = 0;
       r.rows.forEach(s => {
-        if (!DB.lap.find(l => l.id === s.id)) {
+        if (!DB.lap.find(l => l.id === s.id) && !(DB.sdel2||[]).some(y => y.id === s.id)) {
           DB.lap.push({
             id: s.id, no: s.no_laporan, tgl: s.tgl_laporan, nama: s.nama, nip: s.nip,
             pangkat: s.pangkat, jabatan: s.jabatan, sekolah: s.sekolah, statusPeg: s.status_peg,
@@ -575,6 +636,6 @@ async function loadFromServer() {
 /* ===== Mulai ===== */
 (async()=>{await blobLoad();await migSync();render();
 if(GR.tk&&!GR.user)api('bootstrap').then(r=>{GR.user=r.user||null;GR.refs=r.refs||[];render()}).catch(()=>{});
-if(GR.tk){loadGuru();loadTpl();loadFromServer()}
+if(GR.tk){loadGuru();loadTpl();startRec();setLoad()}
 setTimeout(pdFlush,500)})();
 </script></body></html>
