@@ -56,6 +56,7 @@ button[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
 aside{transition:width .25s ease,transform .25s ease;z-index:40;overflow-x:hidden}
 .nh{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7fa2e8;padding:14px 12px 4px}
 .bk{display:none}
+.sbx{display:none}
 .stack{display:flex;flex-direction:column;gap:20px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
 .one{max-width:1000px}
@@ -76,7 +77,8 @@ aside{transition:width .25s ease,transform .25s ease;z-index:40;overflow-x:hidde
 .lt th{background:#eaf1ff;color:#1e3a8a;text-align:left;padding:11px 12px;font-size:12px;white-space:nowrap}
 .lt td{padding:11px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
 .lt tr:last-child td{border-bottom:0}.lt td.n{width:44px;color:var(--mu)}
-.lt td small{display:block;color:var(--mu)}.lt tr.hl td{background:#fffbeb}
+.lt td small{display:block;color:var(--mu)}
+.lt td{word-break:break-word}.lt th:nth-child(1){width:44px}.lt tr.rowed td{background:#fffbeb}
 .lt td.ac{white-space:nowrap}.lt td.ac button{margin:0 4px 4px 0;padding:6px 12px;font-size:12px}
 .lt.dt{min-width:900px}
 .pgn{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;color:var(--mu);font-size:12px}.pgn button{padding:6px 12px;font-size:12px}
@@ -89,6 +91,8 @@ body.sbc nav a{justify-content:center;padding:11px 0}
 }
 @media(max-width:860px){
 body{display:block}
+.sbx{display:grid;position:absolute;top:12px;right:12px;width:40px;height:40px;min-height:0;place-items:center;padding:0;border-radius:12px;background:#ffffff26;color:#fff;box-shadow:none;font-size:18px;z-index:2}
+.brand{padding-right:60px}
 aside{position:fixed;left:0;top:0;bottom:0;width:min(290px,84vw);height:100%;max-height:100dvh;transform:translateX(-104%)}
 body.sbo aside{transform:none;box-shadow:0 0 40px #0009}
 body.sbo .bk{display:block;position:fixed;inset:0;background:#0b1b3a99;z-index:35}
@@ -116,7 +120,7 @@ input,select,textarea{font-size:16px}button{min-height:44px}
 .lh input{max-width:none}
 }
 </style><script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.4/dist/pizzip.min.js"></script><script src="https://cdn.jsdelivr.net/npm/docxtemplater@3.37.11/build/docxtemplater.js"></script><script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.3/dist/docx-preview.min.js"></script><script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script></head><body>
-<div class="bk" onclick="sbClose()"></div><aside><div class="brand"><img id="lg1" alt=""><div><div class="bn">DIKO</div><div class="bs">Pembinaan Disiplin</div><div class="bd">Dinas Pendidikan<br>Kab. Kotawaringin Timur</div></div></div><nav id="nav"></nav><div class="tag">Disiplin ASN<br>Untuk Pelayanan<br>Pendidikan yang Lebih Baik<i></i></div></aside>
+<div class="bk" onclick="sbClose()"></div><aside><button class="sbx" type="button" onclick="sbClose()" aria-label="Tutup menu" title="Tutup menu">✕</button><div class="brand"><img id="lg1" alt=""><div><div class="bn">DIKO</div><div class="bs">Pembinaan Disiplin</div><div class="bd">Dinas Pendidikan<br>Kab. Kotawaringin Timur</div></div></div><nav id="nav"></nav><div class="tag">Disiplin ASN<br>Untuk Pelayanan<br>Pendidikan yang Lebih Baik<i></i></div></aside>
 <div class="wrap"><header class="top"><div class="tl"><button class="sbt" id="sbt" type="button" onclick="sbToggle()" aria-label="Buka/tutup menu" title="Buka/tutup menu" aria-expanded="true">☰</button><div class="org"><img id="lg2" alt=""><div><b>Dinas Pendidikan</b><b>Kabupaten Kotawaringin Timur</b></div></div></div><div id="usr"></div></header>
 <section class="hero"><div class="hl"><span class="hi" id="hico"></span><div><h1 id="htl"></h1><div class="bc"><a href="#lap">🏠 Beranda</a> › <span id="hb"></span></div></div></div><div class="hr"><i>Mewujudkan Pendidikan<br>Berkualitas di Kotawaringin Timur</i><img id="lg3" alt=""></div></section>
 <main id="main"></main><footer><span>© <span id="yr"></span> Dinas Pendidikan Kabupaten Kotawaringin Timur &nbsp;|&nbsp; DIKO - Pembinaan Disiplin</span><i>Berintegritas • Profesional • Melayani</i></footer></div>
@@ -384,6 +388,10 @@ const stB=x=>x.er?`<span class="b s3" title="${h(x.er)}">gagal ke server</span>`
 /* ===== Tampilan baru: formulir di atas, tabel data tersimpan di bawah ===== */
 const yr=new Date().getFullYear();
 const canDelR=()=>!!GR.user&&['superadmin','admin_dinas'].includes(GR.user.role);
+const canEdit=o=>!!GR.user&&(GR.user.role==='superadmin'||(!!o&&!!o.by&&o.by===GR.user.username));
+const NOEDIT='Data hanya dapat diubah oleh pembuatnya atau Super Admin.';
+const TPK=['tp','tb','tpn','tl'];
+const canTplMenu=()=>!!GR.user&&['superadmin','admin_dinas'].includes(GR.user.role);
 const fail=(id,m)=>{alert(m);const e=id&&document.getElementById(id);if(e&&e.focus)e.focus();return false};
 const toast=m=>synMsg('✔ '+m,1);
 const R=s=>s+' <span class="rq">*</span>';
@@ -400,6 +408,7 @@ const lapName=id=>(DB.lap.find(a=>a.id==id)||{}).nama||'(laporan dihapus)';
 /* cap waktu & pembuat: dibuat oleh / diubah oleh */
 function stampRec(x,isEdit){const m=meta();if(isEdit){x.eby=m.by;x.ebyn=m.byn;x.eat=m.at}else{x.by=m.by;x.byn=m.byn;x.at=m.at}}
 function upsert(k,f){const a=DB[k],old=ed&&a.find(x=>x.id==ed);
+if(old&&!canEdit(old)){alert(NOEDIT);return old}
 if(old){Object.assign(old,f);stampRec(old,1);return old}
 const x={id:uid(),...f};stampRec(x);a.push(x);return x}
 /* status laporan mengikuti dokumen yang ada (pemanggilan I/II, pelimpahan) */
@@ -408,7 +417,7 @@ const s=DB.pl.some(a=>a.lp==lp)?'Pelimpahan':DB.pg.some(a=>a.lp==lp&&a.ke=='II')
 if(l.status!==s){l.status=s;l.sy=0}}
 
 function selLap(v){sl=v;rr(['tx']);if(!ed){const e=$('#ke');if(e)e.value=sugKe(v)}}
-function editRec(k,id){const r=DB[k].find(a=>a.id==id);if(!r)return;ed=id;sl=r.lp||'';FTK='';render()}
+function editRec(k,id){const r=DB[k].find(a=>a.id==id);if(!r)return;if(!canEdit(r))return alert(NOEDIT);ed=id;sl=r.lp||'';FTK='';render()}
 function cancelEd(){ed=null;sl='';FT=[];FTK='';render()}
 const resetForm=cancelEd;
 
@@ -436,8 +445,8 @@ if(!all.length)return'<div class="empty">Belum ada data tersimpan.</div>';
 const q=(QS[k]||'').trim().toLowerCase(),f=q?all.filter(r=>r.q.toLowerCase().includes(q)):all;
 if(!f.length)return'<div class="empty">Tidak ada data yang cocok dengan pencarian.</div>';
 const np=Math.max(1,Math.ceil(f.length/PGS)),p=Math.min(Math.max(PGN[k]||1,1),np);PGN[k]=p;const s0=(p-1)*PGS,v=f.slice(s0,s0+PGS);
-const act=r=>[S.pr?`<button class="ghost" onclick="${S.pr}('${r.id}')">Pratinjau</button>`:'',S.wd&&hasT(TK[k])?`<button class="ghost" onclick="${S.wd}('${r.id}')">Word</button>`:'',`<button class="ghost" onclick="editRec('${k}','${r.id}')">Ubah</button>`,canDelR()?`<button class="ghost red" onclick="del('${k}','${r.id}')">Hapus</button>`:''].join('');
-return`<div class="tw"><table class="lt"><thead><tr><th>No</th><th>${S.dl}</th><th>Nama</th><th>${S.sl}</th><th>Dibuat oleh</th><th>Diubah oleh</th><th>Aksi</th></tr></thead><tbody>${v.map((r,i)=>`<tr${ed==r.id?' class="hl"':''}><td class="n" data-l="No">${s0+i+1}</td><td data-l="${S.dl}">${tgl(r.tgl)}</td><td data-l="Nama"><div style="text-align:inherit"><b>${h(r.nama)}</b>${r.sub}</div></td><td data-l="${S.sl}"><div>${r.stat}</div></td><td data-l="Dibuat oleh"><div>${byCell(r.o)}</div></td><td data-l="Diubah oleh"><div>${ubCell(r.o)}</div></td><td class="ac" data-l="Aksi">${act(r)}</td></tr>`).join('')}</tbody></table></div><div class="pgn"><span>Menampilkan ${s0+1}–${s0+v.length} dari ${f.length} data</span><span><button class="ghost" ${p<2?'disabled':''} onclick="goPg('${k}',${p-1})">‹ Sebelumnya</button> &nbsp;Hal ${p}/${np}&nbsp; <button class="ghost" ${p>=np?'disabled':''} onclick="goPg('${k}',${p+1})">Berikutnya ›</button></span></div>`}
+const act=r=>[S.pr?`<button class="ghost" onclick="${S.pr}('${r.id}')">Pratinjau</button>`:'',S.wd&&hasT(TK[k])?`<button class="ghost" onclick="${S.wd}('${r.id}')">Word</button>`:'',canEdit(r.o)?`<button class="ghost" onclick="editRec('${k}','${r.id}')">Ubah</button>`:'',canDelR()?`<button class="ghost red" onclick="del('${k}','${r.id}')">Hapus</button>`:''].join('');
+return`<div class="tw"><table class="lt"><thead><tr><th>No</th><th>${S.dl}</th><th>Nama</th><th>${S.sl}</th><th>Dibuat oleh</th><th>Diubah oleh</th><th>Aksi</th></tr></thead><tbody>${v.map((r,i)=>`<tr${ed==r.id?' class="rowed"':''}><td class="n" data-l="No">${s0+i+1}</td><td data-l="${S.dl}">${tgl(r.tgl)}</td><td data-l="Nama"><div style="text-align:inherit"><b>${h(r.nama)}</b>${r.sub}</div></td><td data-l="${S.sl}"><div>${r.stat}</div></td><td data-l="Dibuat oleh"><div>${byCell(r.o)}</div></td><td data-l="Diubah oleh"><div>${ubCell(r.o)}</div></td><td class="ac" data-l="Aksi">${act(r)||'<span class="mu">🔒</span>'}</td></tr>`).join('')}</tbody></table></div><div class="pgn"><span>Menampilkan ${s0+1}–${s0+v.length} dari ${f.length} data</span><span><button class="ghost" ${p<2?'disabled':''} onclick="goPg('${k}',${p-1})">‹ Sebelumnya</button> &nbsp;Hal ${p}/${np}&nbsp; <button class="ghost" ${p>=np?'disabled':''} onclick="goPg('${k}',${p+1})">Berikutnya ›</button></span></div>`}
 function listCard(k){const S=LSP[k];return`<section class="card"><h2>🗂 ${S.t} (${S.rows().length})</h2><div class="lh"><input id="qs" type="search" placeholder="🔎 Cari nama, nomor, dll…" value="${h(QS[k]||'')}" oninput="qSet('${k}',this.value)"></div><div id="lst">${listInner(k)}</div></section>`}
 function qSet(k,v){QS[k]=v;PGN[k]=1;const e=$('#lst');if(e)e.innerHTML=listInner(k)}
 function goPg(k,p){PGN[k]=p;const e=$('#lst');if(e){e.innerHTML=listInner(k);e.scrollIntoView({block:'start',behavior:'smooth'})}}
@@ -465,6 +474,7 @@ if(f.tgl>today&&!confirm('Tanggal laporan berada di masa depan. Tetap simpan?'))
 if(f.nip&&!/^\d{18}$/.test(f.nip)&&!confirm('NIP "'+f.nip+'" bukan 18 digit angka. Tetap simpan?'))return;
 if(DB.lap.some(a=>a.id!=ed&&a.nama.toLowerCase()==f.nama.toLowerCase()&&(a.nip||'')==f.nip&&a.pelanggaran==f.pelanggaran&&(a.tglk||a.tgl)==(f.tglk||f.tgl))&&!confirm('Sudah ada laporan dengan guru, pelanggaran, dan tanggal yang sama. Tetap simpan sebagai laporan baru?'))return;
 const old=ed&&DB.lap.find(a=>a.id==ed);
+if(old&&!canEdit(old))return alert(NOEDIT);
 if(old){Object.assign(old,f);old.sy=0;stampRec(old,1)}else{const x={id:uid(),...f};stampRec(x);DB.lap.push(x)}
 ed=null;save();render();toast('Laporan tersimpan')}
 function savePg(){const lp=g('lp');if(!lp)return fail('lp','Pilih laporan terlebih dahulu.');
@@ -530,8 +540,8 @@ const a=document.activeElement;if(a&&a.id&&$('#main').contains(a)&&!(skip&&skip.
 function restore(s){for(const id in s){if(id==='_f')continue;const e=document.getElementById(id);if(!e||e.type==='file')continue;if(e.tagName==='SELECT'&&![...e.options].some(o=>o.value===s[id]))continue;e.value=s[id]}
 if(s._f){const e=document.getElementById(s._f[0]);if(e){try{e.focus({preventScroll:true});e.setSelectionRange(s._f[1],s._f[2])}catch(x){}}}}
 const NG=[['Proses Pembinaan',['lap','pg','bap','pn','pl','dok']],['Pengaturan',['tp','tb','tpn','tl','ttd']]];
-function navH(k){let n=0;return NG.map(([g,ks])=>`<div class="nh">${g}</div>`+ks.map(a=>{const m=M.find(x=>x[0]==a);n++;return`<a href="#${a}" class="${a==k?'on':''}" title="${m[1]}"><i>${n}</i><span class="ic">${m[2]}</span><span class="tx">${m[1]}</span></a>`}).join('')).join('')}
-function render(keep,skip){const k=P[location.hash.slice(1)]?location.hash.slice(1):'lap',m=M.find(x=>x[0]==k);let s=null;if(keep===true)s=snap(skip);else DIRTY.clear();
+function navH(k){let n=0;return NG.map(([g,ks])=>[g,ks.filter(a=>canTplMenu()||!TPK.includes(a))]).filter(([g,ks])=>ks.length).map(([g,ks])=>`<div class="nh">${g}</div>`+ks.map(a=>{const m=M.find(x=>x[0]==a);n++;return`<a href="#${a}" class="${a==k?'on':''}" title="${m[1]}"><i>${n}</i><span class="ic">${m[2]}</span><span class="tx">${m[1]}</span></a>`}).join('')).join('')}
+function render(keep,skip){let k=P[location.hash.slice(1)]?location.hash.slice(1):'lap';if(TPK.includes(k)&&!canTplMenu()){k='lap';try{history.replaceState(null,'','#lap')}catch(e){}}const m=M.find(x=>x[0]==k);let s=null;if(keep===true)s=snap(skip);else DIRTY.clear();
 $('#nav').innerHTML=navH(k);$('#htl').textContent=$('#hb').textContent=TT[k];$('#hico').textContent=m[2];$('#yr').textContent=new Date().getFullYear();userBox();
 $('#main').innerHTML=P[k]();if(s)restore(s);else scrollTo(0,0);sbSync()}
 const rr=skip=>render(true,skip);
@@ -607,7 +617,7 @@ tl:()=>tpl('limpah','Template Surat Pelimpahan',['no_surat','lampiran','kepada']
 ttd(){const t=DB.ttd,x=DB.pen.find(a=>a.id==pEd)||{};
 return pg('Penandatangan Surat Dinas','Kop surat dan daftar penandatangan (Kepala Dinas, Sekretaris, a.n. Kepala Dinas, dst.) yang dapat dipilih pada setiap dokumen.',`<div class="stack"><div class="g2"><section class="card"><h2>Kop &amp; Kota</h2><div class="fg">${inp('i1','Kop baris 1',t.i1)}${inp('i2','Kop baris 2 (instansi)',t.i2)}${inp('al','Alamat kop',t.alamat)}${inp('ko','Kota penandatanganan',t.kota)}</div><div class="fa"><button onclick="saveTtd()">💾 Simpan</button></div></section>
 <section class="card"><h2>${pEd?'✏️ Ubah':'➕ Tambah'} Penandatangan</h2>${pegBox('pt')}<div class="fg">${inp('ptl','Nama pilihan (mis. Sekretaris)',x.lb)}${inp('pta','Atas nama (mis. a.n. Kepala Dinas Pendidikan; kosongkan bila tidak)',x.an)}${inp('ptj',R('Jabatan'),x.jab)}${inp('ptn',R('Nama'),x.nama)}${inp('ptp','NIP',x.nip)}${inp('ptk','Pangkat/Gol.',x.pangkat)}</div><div class="fa"><button onclick="savePen()">💾 Simpan</button>${pEd?'<button class="ghost" onclick="pEd=null;render()">Batal</button>':''}</div></section></div>
-<section class="card"><h2>🗂 Daftar Penandatangan (${DB.pen.length})</h2><div class="tw"><table class="lt"><thead><tr><th>No</th><th>Nama Pilihan</th><th>Jabatan</th><th>Nama &amp; NIP</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${DB.pen.map((y,i)=>`<tr${pEd==y.id?' class="hl"':''}><td class="n" data-l="No">${i+1}</td><td data-l="Nama Pilihan"><b>${h(y.lb||y.jab)}</b></td><td data-l="Jabatan"><div>${h(y.an?y.an+' · ':'')}${h(y.jab)}</div></td><td data-l="Nama &amp; NIP"><div>${h(y.nama)||'<span class="mu">(nama belum diisi)</span>'}${y.nip?'<small>NIP. '+h(y.nip)+'</small>':''}</div></td><td data-l="Status">${DB.penDef==y.id?'<span class="b s1">Default</span>':'<span class="mu">–</span>'}</td><td class="ac" data-l="Aksi"><button class="ghost" onclick="pEd='${y.id}';render()">Ubah</button>${DB.penDef==y.id?'':`<button class="ghost" onclick="setPenDef('${y.id}')">Jadikan default</button>`}${canDelR()?`<button class="ghost red" onclick="delPen('${y.id}')">Hapus</button>`:''}</td></tr>`).join('')}</tbody></table></div></section></div>`)},
+<section class="card"><h2>🗂 Daftar Penandatangan (${DB.pen.length})</h2><div class="tw"><table class="lt"><thead><tr><th>No</th><th>Nama Pilihan</th><th>Jabatan</th><th>Nama &amp; NIP</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${DB.pen.map((y,i)=>`<tr${pEd==y.id?' class="rowed"':''}><td class="n" data-l="No">${i+1}</td><td data-l="Nama Pilihan"><b>${h(y.lb||y.jab)}</b></td><td data-l="Jabatan"><div>${h(y.an?y.an+' · ':'')}${h(y.jab)}</div></td><td data-l="Nama &amp; NIP"><div>${h(y.nama)||'<span class="mu">(nama belum diisi)</span>'}${y.nip?'<small>NIP. '+h(y.nip)+'</small>':''}</div></td><td data-l="Status">${DB.penDef==y.id?'<span class="b s1">Default</span>':'<span class="mu">–</span>'}</td><td class="ac" data-l="Aksi"><button class="ghost" onclick="pEd='${y.id}';render()">Ubah</button>${DB.penDef==y.id?'':`<button class="ghost" onclick="setPenDef('${y.id}')">Jadikan default</button>`}${canDelR()?`<button class="ghost red" onclick="delPen('${y.id}')">Hapus</button>`:''}</td></tr>`).join('')}</tbody></table></div></section></div>`)},
 dok(){const cell=(l,j)=>{const x=dokOf(l.id,j);return x?`<div class="dc"><div><button class="ghost" onclick="lihatDok('${x.id}')">Lihat</button>${canDelR()?`<button class="ghost red" title="Hapus berkas" onclick="del('dok','${x.id}')">✕</button>`:''}</div>${stB(x)}</div>`:`<button onclick="pickDok('${l.id}','${j}')">Upload dok</button>`};
 const rows=DB.lap.slice().sort((a,b)=>String(b.tgl||'').localeCompare(String(a.tgl||'')));
 return pg2('Unggah hasil scan/foto bertanda tangan (PDF atau gambar, maks. 500 KB per dokumen; gambar otomatis dikecilkan). Berkas disimpan juga di server DIKO (Google Drive).',
