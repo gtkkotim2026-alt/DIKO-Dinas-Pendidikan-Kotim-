@@ -1496,7 +1496,7 @@ function processSheet(rows, targets, onConfirm) {
     const headers = rows[hIdx].map((h,i) => String(h||'').trim() || ('Kolom ' + (i+1)));
     const html = `<div class="tw" style="max-height:320px"><table><thead><tr><th>Kolom Aplikasi</th><th>Kolom di Excel</th></tr></thead><tbody>
       ${targets.map(t => {
-  const guess = headers.findIndex(h => h.toUpperCase().includes(t.l.toUpperCase().split(' ')[0]) || h.toUpperCase().includes(t.k.toUpperCase()));
+  const guess = headers.findIndex(h => h.toUpperCase().includes(t.l.toUpperCase().split(/[ \/]/)[0]) || h.toUpperCase().includes(t.k.toUpperCase()));
   return `<tr><td>${esc(t.l)}</td><td><select data-k="${t.k}"><option value="-1">— tidak dipakai —</option>${headers.map((h,i)=>`<option value="${i}"${i===guess?' selected':''}>${esc(h)}</option>`).join('')}</select></td></tr>`;
 }).join('')}
     </tbody></table></div>
@@ -1652,81 +1652,191 @@ function openImportPengawas() {
   input.type = 'file'; input.accept = '.xlsx,.xls';
   input.onchange = () => {
     const targets = [
-      {k:'nama',l:'Nama'},{k:'nip',l:'NIP'},{k:'nuptk',l:'NUPTK'},
-      {k:'jabatan',l:'Jabatan'},{k:'status',l:'Status'}
+      {k:'nama',l:'Nama'},{k:'nuptk',l:'NUPTK'},{k:'nip',l:'NIP'},
+      {k:'jabatan',l:'Jabatan'},{k:'pangkat_gol',l:'Pangkat/Gol'},{k:'status',l:'Status Keaktifan'}
     ];
     showColumnMatch(input.files[0], targets, async data => {
-      await api('importPengawas', { rows: data });
-      toast(data.length + ' pengawas diimpor', 'ok');
+      const r = await api('importPengawas', { rows: data });
+      toast(`${r.baru} pengawas ditambahkan, ${r.ubah} diperbarui`, 'ok');
       pagePengawas();
     });
   };
   input.click();
 }
-function _oldImportPengawas() {
-  const html = `<p class="mu">Unggah file Excel Data Pengawas.</p>
-    <input type="file" id="impFile" accept=".xlsx,.xls">`;
-  modal('Impor Data Pengawas', html, async () => {
-    const f = $('#impFile').files[0];
-    if (!f) throw new Error('Pilih file');
-    await ensureXLSX(); const wb = await ensureXLSX(); XLSX.read(await f.arrayBuffer());
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-    const hIdx = rows.findIndex(r => r.some(c => String(c).toUpperCase().includes('NAMA')));
-    const headers = (rows[hIdx]||[]).map(h => String(h||'').toUpperCase());
-    const get = (row, k) => { const i = headers.findIndex(h => h.includes(k)); return i>=0 ? row[i] : ''; };
-    const data = [];
-    for (let i = hIdx+1; i < rows.length; i++) {
-      const nama = get(rows[i], 'NAMA');
-      if (!nama || nama.length < 3) continue;
-      data.push({ nama, nip: get(rows[i],'NIP'), nuptk: get(rows[i],'NUPTK'), status: get(rows[i],'STATUS')||'Aktif', jabatan: get(rows[i],'JABATAN') });
-    }
-    if (!data.length) throw new Error('Tidak ada data');
-    await api('importPengawas', { rows: data });
-    toast(data.length + ' pengawas diimpor', 'ok');
-    pagePengawas();
-  }, { ok: 'Impor' });
-}
 
-function openFormPengawas() {
+function openFormPengawas(d) {
+  const x = d || {};
+  const v = k => esc(x[k] || '');
   const html = `<div class="fg">
-    <div class="full"><label>Nama</label><input id="p_nama" required></div>
-    <div><label>NIP</label><input id="p_nip"></div>
-    <div><label>NUPTK</label><input id="p_nuptk"></div>
-    <div><label>Jabatan</label><input id="p_jabatan"></div>
-    <div><label>Status</label><select id="p_status"><option>Aktif</option><option>Tidak Aktif</option></select></div>
+    <div class="full"><label>Nama <i>*</i></label><input id="p_nama" value="${v('nama')}" required></div>
+    <div><label>NUPTK (16 digit)</label><input id="p_nuptk" inputmode="numeric" value="${v('nuptk')}"></div>
+    <div><label>NIP (18 digit)</label><input id="p_nip" inputmode="numeric" value="${v('nip')}"></div>
+    <div><label>Jabatan</label><input id="p_jabatan" value="${v('jabatan')}"></div>
+    <div><label>Pangkat/Gol</label><input id="p_pangkat" value="${v('pangkat_gol')}" placeholder="mis. Pembina, IV/a"></div>
+    <div><label>Status Keaktifan</label><select id="p_status">${PENG_STATUS.map(o => `<option${o === (x.status || 'Aktif') ? ' selected' : ''}>${o}</option>`).join('')}</select></div>
   </div>`;
-  modal('Tambah Pengawas', html, async () => {
-    await api('savePengawas', { nama: $('#p_nama').value, nip: $('#p_nip').value, nuptk: $('#p_nuptk').value, jabatan: $('#p_jabatan').value, status: $('#p_status').value });
-    toast('Pengawas ditambahkan', 'ok');
+  modal(d ? 'Edit Pengawas' : 'Tambah Pengawas', html, async () => {
+    const data = { id: x.id || '', nama: $('#p_nama').value.trim(), nuptk: $('#p_nuptk').value.trim(), nip: $('#p_nip').value.trim(),
+      jabatan: $('#p_jabatan').value.trim(), pangkat_gol: $('#p_pangkat').value.trim(), status: $('#p_status').value };
+    const res = await api('savePengawas', data);
+    toast(d ? 'Perubahan disimpan' : 'Pengawas ditambahkan', 'ok');
     pagePengawas();
+    if (data.status === 'Pensiun' && x.status !== 'Pensiun') pengIngatkan(data.nama, res.binaan);
   });
 }
 
+/* ---------- Wilayah Binaan (tersinkron dengan Data Pengawas) ---------- */
 const WIL = {
-  wilayah_binaan:      { kat: 'smp',  t: 'Wilayah Binaan Pengawas SMP' },
-  wilayah_binaan_sd:   { kat: 'sd',   t: 'Wilayah Binaan Pengawas SD' },
-  wilayah_binaan_paud: { kat: 'paud', t: 'Wilayah Binaan Pengawas PAUD dan PNF' }
+  wilayah_binaan:      { kat: 'smp',  t: 'Wilayah Binaan Pengawas SMP', j: ['SMP'] },
+  wilayah_binaan_sd:   { kat: 'sd',   t: 'Wilayah Binaan Pengawas SD', j: ['SD'] },
+  wilayah_binaan_paud: { kat: 'paud', t: 'Wilayah Binaan Pengawas PAUD dan PNF', j: ['TK', 'KB', 'SPS', 'TPA', 'PAUD', 'PKBM', 'SKB'] }
 };
+// Nama tanpa gelar, hanya untuk memberi SARAN koreksi.
+const namaPokok = v => String(v || '').split(',')[0].toLowerCase()
+  .replace(/\b(drs?|dra|dr|hj?|ir|prof)\b\.?/g, ' ').replace(/[^a-z]+/g, ' ').trim();
+
+// Cocokkan satu baris wilayah dengan Data Pengawas: {p: pengawas sah | null, saran: pengawas | null}
+function cocokPengawas(r, peng) {
+  const byId = r.pengawas_id && peng.find(p => p.id === r.pengawas_id);
+  if (byId) return { p: byId, saran: byId };
+  const sama = peng.filter(p => namaKey(p.nama) === namaKey(r.nama_pengawas));
+  if (sama.length === 1) return { p: sama[0], saran: sama[0] };
+  const nip = nipKey(r.nip), pokok = namaPokok(r.nama_pengawas);
+  const saran = (nip.length === 18 && (sama.length ? sama : peng).find(p => nipKey(p.nip) === nip))
+    || (pokok && peng.find(p => namaPokok(p.nama) === pokok)) || null;
+  return { p: null, saran };
+}
+
+// Kelompokkan baris per pengawas (yang salah nama dikelompokkan menurut nama yang tertulis).
+function kelompokWilayah(rows, peng) {
+  const map = new Map();
+  rows.forEach(r => {
+    const c = cocokPengawas(r, peng);
+    const key = c.p ? 'id:' + c.p.id : 'x:' + namaKey(r.nama_pengawas) + '|' + nipKey(r.nip);
+    if (!map.has(key)) map.set(key, { p: c.p, saran: c.saran, nama: c.p ? c.p.nama : (r.nama_pengawas || '(tanpa nama)'), nip: c.p ? c.p.nip : r.nip, rows: [] });
+    map.get(key).rows.push(r);
+  });
+  return [...map.values()];
+}
+
 async function pageWilayahBinaan(id = 'wilayah_binaan') {
   const W = WIL[id] || WIL.wilayah_binaan;
   $('#ttl').textContent = W.t;
   $('#view').innerHTML = '<div class="card mu">Memuat…</div>';
-  let rows = [], lama = false;
-  try { const r = await api('listWilayah', { kat: W.kat }); rows = r.rows || []; lama = r.kat !== W.kat; } catch(e) {}
-  if (lama) rows = [];   // server belum diperbarui: jangan tampilkan data kategori lain
+  let wil, pg;
+  try { [wil, pg] = await Promise.all([api('listWilayah', { kat: W.kat }), api('listPengawas')]); }
+  catch (e) { $('#view').innerHTML = `<div class="card"><div class="empty" style="color:#b91c1c">${esc(e.message)}</div></div>`; return; }
+  if (wil.versi !== 2 || pg.versi !== 2 || wil.kat !== W.kat) {
+    $('#view').innerHTML = '<div class="card"><div class="empty" style="color:#b91c1c">Server (Code.gs) belum diperbarui. Pasang Code.gs terbaru lalu deploy versi baru.</div></div>';
+    return;
+  }
+  const peng = pg.rows || [];
+  const grup = kelompokWilayah(wil.rows || [], peng);
+  const salah = grup.filter(g => !g.p), pensiun = grup.filter(g => g.p && g.p.status === 'Pensiun');
+  const kotak = (bg, bd, teks) => `<div style="background:${bg};border:1px solid ${bd};color:#7f1d1d;border-radius:8px;padding:10px 12px;margin-bottom:10px">${teks}</div>`;
+  let no = 0;
+  const baris = grup.map((g, gi) => {
+    const pen = g.p && g.p.status === 'Pensiun';
+    const ket = !g.p ? `<div style="color:#b45309;font-size:12px">⚠ Nama tidak sesuai Data Pengawas${g.saran ? '. Mungkin: <b>' + esc(g.saran.nama) + '</b>' : ''}</div>`
+      : pen ? '<div style="font-size:12px">⚠ Pengawas sudah pensiun, perlu pengganti</div>'
+      : g.p.status === 'Tidak Aktif' ? '<div style="color:#b45309;font-size:12px">Status: Tidak Aktif</div>' : '';
+    const tombol = !g.p ? 'Koreksi Nama' : pen ? 'Ganti Pengawas' : 'Edit';
+    return g.rows.map((r, i) => `<tr${!g.p ? ' style="background:#fffbeb"' : ''}>
+      <td>${++no}</td>
+      <td${pen ? ' style="color:#dc2626;font-weight:700"' : ''}>${esc(g.nama)}${i === 0 ? ket : ''}</td>
+      <td style="white-space:nowrap">${esc(g.nip||'')}</td><td>${esc(r.npsn||'')}</td><td>${esc(r.nama_sekolah||'')}</td><td>${esc(r.jenjang||'')}</td><td>${esc(r.kecamatan||'')}</td>
+      ${isAdm() ? `<td>${i === 0 ? `<button class="btn sm ${g.p && !pen ? 'sec' : ''}" data-grup="${gi}">${tombol}</button>` : ''}</td>` : ''}
+    </tr>`).join('');
+  }).join('');
   $('#view').innerHTML = `<div class="card">
-    ${lama ? '<div class="empty" style="color:#b91c1c">Server (Code.gs) belum diperbarui untuk Wilayah Binaan per jenjang. Pasang Code.gs terbaru lalu deploy versi baru.</div>' : ''}
+    ${salah.length ? kotak('#fffbeb', '#f59e0b', `<b>⚠ Peringatan koreksi:</b> ${salah.length} nama pengawas tidak sesuai dengan Data Pengawas Sekolah (${salah.map(g => esc(g.nama)).join('; ')}).${isAdm() ? ' Klik <b>Koreksi Nama</b> untuk memilih ulang.' : ''}`) : ''}
+    ${pensiun.length ? kotak('#fef2f2', '#dc2626', `<b>⚠ Pengawas pensiun:</b> ${pensiun.map(g => `${esc(g.nama)} (${g.rows.length} sekolah)`).join('; ')}.${isAdm() ? ' Klik <b>Ganti Pengawas</b>.' : ''}`) : ''}
     <div class="tools"><div class="sp"></div>
-      ${isAdm() && !lama ? '<button class="btn sec" id="impWilayah">Impor Excel</button>' : ''}
+      ${isAdm() ? '<button class="btn sec" id="impWilayah">Impor Excel</button> <button class="btn" id="addWilayah">+ Tambah Binaan</button>' : ''}
     </div>
-    ${rows.length ? `<div class="tw" style="overflow-x:auto"><table><thead><tr>
-      <th>No</th><th>Nama Pengawas</th><th>NIP</th><th>NPSN</th><th>Nama Sekolah</th><th>Jenjang</th><th>Kecamatan</th>
-    </tr></thead><tbody>
-    ${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nama_pengawas||'')}</td><td>${esc(r.nip||'')}</td><td>${esc(r.npsn||'')}</td><td>${esc(r.nama_sekolah||'')}</td><td>${esc(r.jenjang||'')}</td><td>${esc(r.kecamatan||'')}</td></tr>`).join('')}
-    </tbody></table></div>` : (lama ? '' : '<div class="empty">Belum ada data. Gunakan Impor Excel.</div>')}
+    ${grup.length ? `<div class="tw" style="overflow-x:auto"><table><thead><tr>
+      <th>No</th><th>Nama Pengawas</th><th>NIP</th><th>NPSN</th><th>Nama Sekolah</th><th>Jenjang</th><th>Kecamatan</th>${isAdm() ? '<th>Aksi</th>' : ''}
+    </tr></thead><tbody>${baris}</tbody></table></div>` : '<div class="empty">Belum ada data. Gunakan Impor Excel atau Tambah Binaan.</div>'}
   </div>`;
-  addSearchPrint('#view', '#view table');
+  if (grup.length) addSearchPrint('#view', '#view table');
+  if ($('#tblPrint')) $('#tblPrint').onclick = () => cetakTabel(isAdm() ? 1 : 0);
   if ($('#impWilayah')) $('#impWilayah').onclick = () => openImportWilayah(id);
+  const form = g => openFormWilayah(id, g, peng, grup).catch(e => toast(e.message, 'er'));
+  if ($('#addWilayah')) $('#addWilayah').onclick = () => form(null);
+  $$('[data-grup]').forEach(b => b.onclick = () => form(grup[+b.dataset.grup]));
+}
+
+// Pilih ulang pengawas sekaligus memilih sekolah dari Data Sekolah.
+async function openFormWilayah(id, g, peng, grup) {
+  const W = WIL[id];
+  const aktif = peng.filter(p => p.status !== 'Pensiun');
+  if (!aktif.length) throw new Error('Belum ada pengawas yang bisa dipilih. Isi dulu menu Data Pengawas Sekolah.');
+  const semua = (await api('list', { entity: 'sekolah' })).rows || [];
+  const adaNpsn = new Set(semua.map(s => s.npsn));
+  const pilihan = semua.filter(s => W.j.includes(s.jenjang)).map(s => ({ key: s.npsn, nama: s.nama, info: `${s.jenjang} · ${s.kecamatan || '-'} · ${s.npsn}` }))
+    .sort((a, b) => a.nama.localeCompare(b.nama));
+  const ada = new Set(pilihan.map(s => s.key));
+  // sekolah binaan lama yang tidak ada di daftar pilihan tetap ditampilkan agar tidak hilang diam-diam
+  grup.forEach(x => x.rows.forEach(r => {
+    const key = r.npsn || 'row:' + r.id;
+    if (ada.has(key)) return;
+    ada.add(key);
+    pilihan.push({ key, nama: r.nama_sekolah || '(tanpa nama)', info: adaNpsn.has(r.npsn) ? `${r.jenjang} · ${r.npsn}` : 'tidak ditemukan di Data Sekolah', luar: true });
+  }));
+  const keyOf = r => r.npsn || 'row:' + r.id;
+  const pemilik = {};
+  grup.forEach(x => x.rows.forEach(r => pemilik[keyOf(r)] = x));
+  const awal = g && g.p && g.p.status !== 'Pensiun' ? g.p : g && g.saran && g.saran.status !== 'Pensiun' ? g.saran : null;
+  const html = `${g ? `<p class="mu">Tertulis saat ini: <b>${esc(g.nama)}</b> (${g.rows.length} sekolah)</p>` : ''}
+    <div><label for="w_peng">Nama Pengawas <i>*</i></label><select id="w_peng" required style="width:100%"><option value="">— pilih pengawas —</option>
+      ${aktif.map(p => `<option value="${esc(p.id)}"${awal && awal.id === p.id ? ' selected' : ''}>${esc(p.nama)}${p.nip ? ' · ' + esc(p.nip) : ''}${p.status === 'Tidak Aktif' ? ' (Tidak Aktif)' : ''}</option>`).join('')}</select></div>
+    <div style="margin-top:12px"><label>Sekolah Binaan (dari Data Sekolah) · <span id="w_n">0</span> dipilih</label>
+      <input id="w_cari" type="search" placeholder="Cari nama sekolah / kecamatan / NPSN…" style="width:100%;margin:6px 0">
+      <div id="w_list" style="max-height:280px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;padding:6px"></div></div>`;
+  let pilih = new Set();
+  const grupTujuan = () => grup.find(x => x.p && x.p.id === $('#w_peng').value);
+  const m = modal(g ? 'Pilih Ulang Pengawas & Sekolah Binaan' : 'Tambah Wilayah Binaan', html, async () => {
+    const pid = $('#w_peng').value;
+    const tujuan = grupTujuan();
+    const terkait = [...(g ? g.rows : []), ...(tujuan && tujuan !== g ? tujuan.rows : [])];
+    const pindah = [...pilih].filter(k => pemilik[k] && pemilik[k] !== g && pemilik[k] !== tujuan);
+    const lepas = terkait.filter(r => !pilih.has(keyOf(r)));
+    if (!pilih.size && !terkait.length) throw new Error('Pilih minimal satu sekolah');
+    const pesan = [];
+    if (pindah.length) pesan.push(`${pindah.length} sekolah akan dipindahkan dari pengawas lain.`);
+    if (lepas.length) pesan.push(`${lepas.length} sekolah akan dilepas dari binaan.`);
+    if (pesan.length && !confirm(pesan.join('\n') + '\n\nLanjutkan?')) throw new Error('Dibatalkan, belum ada yang disimpan.');
+    await api('saveWilayah', {
+      kat: W.kat, pengawas_id: pid,
+      ganti: terkait.map(r => r.id),
+      npsn: [...pilih].filter(k => !k.startsWith('row:')),
+      tetap: [...pilih].filter(k => k.startsWith('row:')).map(k => k.slice(4))
+    });
+    toast('Wilayah binaan disimpan', 'ok');
+    pageWilayahBinaan(id);
+  });
+  const hitung = () => { $('#w_n', m).textContent = pilih.size; };
+  const gambar = () => {
+    const q = $('#w_cari', m).value.toLowerCase(), tujuan = grupTujuan();
+    const list = pilihan.filter(s => (!s.luar || pilih.has(s.key) || pemilik[s.key] === g) && (s.nama + ' ' + s.info).toLowerCase().includes(q))
+      .sort((a, b) => pilih.has(b.key) - pilih.has(a.key));
+    $('#w_list', m).innerHTML = list.map(s => {
+      const o = pemilik[s.key];
+      return `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;padding:4px 2px"><input type="checkbox" value="${esc(s.key)}"${pilih.has(s.key) ? ' checked' : ''} style="width:auto;margin-top:3px">
+        <span>${esc(s.nama)}<br><span class="mu" style="font-size:12px">${esc(s.info)}${o && o !== g && o !== tujuan ? ' · dibina ' + esc(o.nama) : ''}</span></span></label>`;
+    }).join('') || '<div class="mu">Tidak ada sekolah yang cocok.</div>';
+    hitung();
+  };
+  const awalPilih = () => {
+    const tujuan = grupTujuan();
+    pilih = new Set([...(g ? g.rows : []), ...(tujuan ? tujuan.rows : [])].map(keyOf));
+    gambar();
+  };
+  $('#w_peng', m).onchange = awalPilih;
+  $('#w_cari', m).oninput = gambar;
+  $('#w_cari', m).onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+  $('#w_list', m).onchange = e => { const c = e.target; c.checked ? pilih.add(c.value) : pilih.delete(c.value); hitung(); };
+  awalPilih();
 }
 
 function openImportWilayah(id = 'wilayah_binaan') {
@@ -1740,51 +1850,19 @@ function openImportWilayah(id = 'wilayah_binaan') {
       {k:'jenjang',l:'Jenjang'},{k:'kecamatan',l:'Kecamatan'}
     ];
     showColumnMatch(input.files[0], targets, async data => {
-      await api('importWilayah', { rows: data, kat: W.kat });
-      toast(data.length + ' data wilayah diimpor ke ' + W.t, 'ok');
+      const r = await api('importWilayah', { rows: data, kat: W.kat });
+      toast(r.n + ' data wilayah diimpor ke ' + W.t, 'ok');
       pageWilayahBinaan(id);
     });
   };
   input.click();
 }
-function _oldImportWilayah() {
-  const html = `<p class="mu">Unggah file Lampiran SK Pengawas.</p>
-    <input type="file" id="impFile" accept=".xlsx,.xls">`;
-  modal('Impor Wilayah Binaan', html, async () => {
-    const f = $('#impFile').files[0];
-    if (!f) throw new Error('Pilih file');
-    await ensureXLSX(); const wb = await ensureXLSX(); XLSX.read(await f.arrayBuffer());
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-    const data = [];
-    let currentNama = '', currentNip = '';
-    for (const row of rows) {
-      const col1 = String(row[1]||'').trim();
-      const npsn = String(row[3]||'').trim();
-      if (col1 && col1.length > 5 && !col1.match(/^\d/) && !npsn) {
-        currentNama = col1.split('\n')[0];
-        const nipMatch = col1.match(/\d{18}/) || String(row[1]||'').match(/\d{18}/);
-        if (nipMatch) currentNip = nipMatch[0];
-      }
-      if (npsn && npsn.match(/^\d{8}/)) {
-        data.push({
-          nama_pengawas: currentNama,
-          nip: currentNip,
-          npsn: npsn,
-          nama_sekolah: String(row[4]||''),
-          jenjang: String(row[5]||''),
-          kecamatan: String(row[6]||'').replace('Kec. ','')
-        });
-      }
-    }
-    if (!data.length) throw new Error('Tidak ada data sekolah yang terbaca');
-    await api('importWilayah', { rows: data });
-    toast(data.length + ' data wilayah binaan diimpor', 'ok');
-    pageWilayahBinaan();
-  }, { ok: 'Impor' });
-}
 
+/* ---------- Data Pengawas Sekolah ---------- */
 let PENG_ROWS = [], PENG_SORT = '';   // PENG_SORT: '' (asli) | 'asc' | 'desc'
+const PENG_STATUS = ['Aktif', 'Tidak Aktif', 'Pensiun'];
 const nipKey = v => String(v || '').replace(/\D/g, '');
+const namaKey = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function pengDiurut() {
   const r = PENG_ROWS.slice();
   if (!PENG_SORT) return r;
@@ -1798,56 +1876,102 @@ function pengDiurut() {
   });
 }
 function pengBaris() {
-  const statusOpt = s => ['Aktif','Tidak Aktif','Pensiun'].map(o => `<option${o===s?' selected':''}>${o}</option>`).join('');
-  return pengDiurut().map((r,i) => `<tr>
+  return pengDiurut().map((r, i) => `<tr>
       <td>${i+1}</td>
-      <td>${esc(r.nama||'–')}</td>
+      <td${r.status === 'Pensiun' ? ' style="color:#dc2626;font-weight:600"' : ''}>${esc(r.nama||'–')}</td>
       <td>${esc(r.nuptk||'–')}</td>
-      <td>${esc(r.nip||'–')}</td>
-      <td><select data-id="${esc(r.id)}" class="st-pengawas"${isAdm() ? '' : ' disabled'}>${statusOpt(r.status||'Aktif')}</select></td>
+      <td style="white-space:nowrap">${esc(r.nip||'–')}</td>
       <td>${esc(r.jabatan||'–')}</td>
+      <td>${esc(r.pangkat_gol||'–')}</td>
+      <td>${isAdm()
+        ? `<select data-id="${esc(r.id)}" class="st-pengawas">${PENG_STATUS.map(o => `<option${o === r.status ? ' selected' : ''}>${o}</option>`).join('')}</select>`
+        : esc(r.status || 'Aktif')}</td>
+      ${isAdm() ? `<td style="white-space:nowrap"><button class="btn sm sec" data-ubah="${esc(r.id)}">Edit</button> <button class="btn sm dan" data-hapus="${esc(r.id)}">Hapus</button></td>` : ''}
     </tr>`).join('');
 }
+function pengIngatkan(nama, n) {
+  if (n) alert(`PERINGATAN: ${nama} berstatus Pensiun tetapi masih tercatat membina ${n} sekolah.\n\nNamanya ditandai merah di menu Wilayah Binaan. Silakan pilih pengawas pengganti di sana.`);
+}
 function pengPasang() {
-  document.querySelectorAll('.st-pengawas').forEach(sel => {
+  $$('.st-pengawas').forEach(sel => {
     sel.onchange = async () => {
-      await api('updatePengawasStatus', { id: sel.dataset.id, status: sel.value });
-      const r = PENG_ROWS.find(x => x.id === sel.dataset.id); if (r) r.status = sel.value;
-      toast('Status diperbarui', 'ok');
+      const r = PENG_ROWS.find(x => x.id === sel.dataset.id);
+      const lama = r.status || 'Aktif';
+      if (sel.value === 'Pensiun' && !confirm(`Tetapkan ${r.nama} sebagai Pensiun?`)) { sel.value = lama; return; }
+      sel.disabled = true;
+      try {
+        const res = await api('updatePengawasStatus', { id: r.id, status: sel.value });
+        r.status = sel.value;
+        toast('Status diperbarui', 'ok');
+        pengIsi();
+        if (r.status === 'Pensiun') pengIngatkan(r.nama, res.binaan);
+      } catch (e) { sel.value = lama; sel.disabled = false; toast(e.message, 'er'); }
     };
   });
+  $$('[data-ubah]').forEach(b => b.onclick = () => openFormPengawas(PENG_ROWS.find(x => x.id === b.dataset.ubah)));
+  $$('[data-hapus]').forEach(b => b.onclick = async () => {
+    const r = PENG_ROWS.find(x => x.id === b.dataset.hapus);
+    if (!confirm(`Hapus data pengawas ${r.nama}?\n\nJika masih punya sekolah binaan, namanya di Wilayah Binaan akan ditandai "perlu koreksi".\nUntuk pengawas yang pensiun, sebaiknya ubah statusnya saja, jangan dihapus.`)) return;
+    b.disabled = true;
+    try { await api('deletePengawas', { id: r.id }); toast('Data dihapus', 'ok'); pagePengawas(); }
+    catch (e) { b.disabled = false; toast(e.message, 'er'); }
+  });
+}
+function pengIsi() {
+  const t = $('#view tbody'); if (!t) return;
+  t.innerHTML = pengBaris();
+  pengPasang();
+  const q = $('#tblSearch'); if (q && q.value && q.oninput) q.oninput();      // pertahankan hasil pencarian
 }
 function pengPanah() { return PENG_SORT === 'asc' ? ' ▲' : PENG_SORT === 'desc' ? ' ▼' : ' ↕'; }
 async function pagePengawas() {
   $('#ttl').textContent = 'Data Pengawas Sekolah';
   $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
   PENG_ROWS = []; PENG_SORT = '';
-  try { PENG_ROWS = (await api('listPengawas')).rows || []; } catch(e) {}
-  const html = `<div class="card">
+  let versi = 0;
+  try { const r = await api('listPengawas'); PENG_ROWS = r.rows || []; versi = r.versi; }
+  catch (e) { $('#view').innerHTML = `<div class="card"><div class="empty" style="color:#b91c1c">${esc(e.message)}</div></div>`; return; }
+  const lama = versi !== 2;
+  $('#view').innerHTML = `<div class="card">
+    ${lama ? '<div class="empty" style="color:#b91c1c">Server (Code.gs) belum diperbarui. Pasang Code.gs terbaru lalu deploy versi baru.</div>' : ''}
     <div class="tools">
       <div class="sp"></div>
-      ${isAdm() ? '<button class="btn sec" id="impPengawas">Impor Excel</button>' : ''}
-      ${isAdm() ? '<button class="btn" id="addPengawas">+ Tambah</button>' : ''}
+      ${isAdm() && !lama ? '<button class="btn sec" id="impPengawas">Impor Excel</button> <button class="btn" id="addPengawas">+ Tambah</button>' : ''}
     </div>
-    ${PENG_ROWS.length ? `<div class="tw"><table><thead><tr>
+    ${PENG_ROWS.length ? `<div class="tw" style="overflow-x:auto"><table><thead><tr>
       <th>No</th><th>Nama</th><th>NUPTK</th>
       <th id="thNip" style="cursor:pointer;user-select:none;white-space:nowrap" title="Klik untuk mengurutkan berdasarkan NIP">NIP<span id="nipArrow">${pengPanah()}</span></th>
-      <th>Status Keaktifan</th><th>Jabatan</th>
-    </tr></thead><tbody>${pengBaris()}</tbody></table></div>` : '<div class="empty">Belum ada data pengawas. Gunakan Impor Excel.</div>'}
+      <th>Jabatan</th><th>Pangkat/Gol</th><th>Status Keaktifan</th>${isAdm() ? '<th>Aksi</th>' : ''}
+    </tr></thead><tbody>${pengBaris()}</tbody></table></div>` : '<div class="empty">Belum ada data pengawas. Gunakan Impor Excel atau Tambah.</div>'}
   </div>`;
-  $('#view').innerHTML = html;
-  addSearchPrint('#view', '#view table');
+  if (PENG_ROWS.length) addSearchPrint('#view', '#view table');
+  if ($('#tblPrint')) $('#tblPrint').onclick = () => cetakTabel(isAdm() ? 1 : 0);
   if ($('#impPengawas')) $('#impPengawas').onclick = () => openImportPengawas();
   if ($('#addPengawas')) $('#addPengawas').onclick = () => openFormPengawas();
   if ($('#thNip')) $('#thNip').onclick = () => {
     PENG_SORT = PENG_SORT === '' ? 'asc' : PENG_SORT === 'asc' ? 'desc' : '';   // urut naik -> turun -> semula
     $('#nipArrow').textContent = pengPanah();
-    $('#view tbody').innerHTML = pengBaris();
-    pengPasang();
-    const q = $('#tblSearch'); if (q && q.value && q.oninput) q.oninput();      // pertahankan hasil pencarian
+    pengIsi();
   };
   pengPasang();
 }
+/* Cetak tabel tanpa kolom Aksi; pilihan status dicetak sebagai teks. */
+function cetakTabel(buang) {
+  const t = $('#view table').cloneNode(true);
+  const asli = $$('#view table select');
+  $$('select', t).forEach((s, i) => s.replaceWith(asli[i].value));
+  $$('tr', t).forEach(tr => {
+    if (tr.style.display === 'none') return tr.remove();
+    for (let i = 0; i < buang; i++) tr.lastElementChild.remove();
+  });
+  const w = window.open('', '_blank');
+  if (!w) return toast('Izinkan pop-up untuk mencetak', 'er');
+  const judul = esc($('#ttl').textContent);
+  w.document.write(`<html><head><title>${judul}</title><style>body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h2>${judul}</h2>${t.outerHTML}</body></html>`);
+  w.document.close();
+  w.print();
+}
+
 
 /* ---------- update manual data guru & pegawai ---------- */
 const UPD_IDS = ['pegawai', 'guru'];
