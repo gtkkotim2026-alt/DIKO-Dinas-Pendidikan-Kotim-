@@ -373,6 +373,12 @@ function init(r) {
     <div class="main"><header><button class="btn sec sm" id="burger" aria-label="Menu">☰</button><h1 id="ttl"></h1><div class="sp"></div>
     <span class="who"><img src="${S.user.foto || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(S.user.nama) + '&background=1a56db&color=fff&size=32'}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;margin-right:8px;vertical-align:middle" alt="">${esc(S.user.nama)} <span class="badge">${ROLE[S.user.role]}</span></span>
     <button class="btn sec sm" id="pw">Ubah Password</button><button class="btn sec sm" id="out">Keluar</button></header><main id="view"></main></div></div><div id="scrim"></div>`;
+  /* Menu samping: teks panjang (mis. "Wilayah Binaan Pengawas PAUD dan PNF") turun ke baris berikutnya, tidak terpotong */
+  if (!document.getElementById('navwrap-css')) {
+    const st = document.createElement('style'); st.id = 'navwrap-css';
+    st.textContent = '#side{overflow-x:hidden}#nav a{display:flex!important;align-items:flex-start!important;height:auto!important;min-height:40px;white-space:normal!important}#nav a .nav-ico{flex:0 0 auto;margin-top:1px}#nav a .nav-label{flex:1 1 0;min-width:0;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.35}';
+    document.head.appendChild(st);
+  }
   $('#burger').onclick = () => document.body.classList.toggle('nav-open');
   $('#scrim').onclick = () => document.body.classList.remove('nav-open');
   $('#out').onclick = () => doLogout(false);
