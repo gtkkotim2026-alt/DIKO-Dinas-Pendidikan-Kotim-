@@ -379,6 +379,7 @@ function init(r) {
   $('#pw').onclick = openPw;
   const role = S.user.role;
   const menus = new Set(S.user.menus || []);   // dari server (matriks akses di Code.gs)
+  if (menus.has('wilayah_binaan')) { menus.add('wilayah_binaan_sd'); menus.add('wilayah_binaan_paud'); }   // SD & PAUD/PNF ikut hak akses yang sama dengan Wilayah Binaan (SMP), walau Code.gs belum diperbarui
   if (UPD_IDS.some(k => S.schema[k])) menus.add('update_data');   // menu update manual: tampil bila peran punya akses data guru/pegawai
   if (RO()) { menus.delete('sinkron_dapodik'); menus.delete('update_data'); }
   const allowed = id => menus.has(id) || (role === 'guru' && (id === 'mutasi' || id === 'mediasi'));  // layanan di dalam Modul Guru
