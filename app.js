@@ -48,7 +48,9 @@ const MENU = [
   ]},
   { g: 'Manajemen Pengawas', items: [
     { id: 'pengawas', t: 'Data Pengawas Sekolah', ico: '👨‍🏫' },
-    { id: 'wilayah_binaan', t: 'Wilayah Binaan Pengawas', ico: '🗺️' }
+    { id: 'wilayah_binaan', t: 'Wilayah Binaan Pengawas SMP', ico: '🗺️' },
+    { id: 'wilayah_binaan_sd', t: 'Wilayah Binaan Pengawas SD', ico: '🗺️' },
+    { id: 'wilayah_binaan_paud', t: 'Wilayah Binaan Pengawas PAUD dan PNF', ico: '🗺️' }
   ]},
   { g: 'Administrasi', items: [
     { id: 'pendaftaran', t: 'Pendaftaran Sekolah', ico: '📄' },
@@ -406,7 +408,7 @@ async function route() {
     else if (id === 'modul_mutasi') await pageEntity('mutasi');
     else if (id === 'portal_sekolah') await pagePortalSekolah();
     else if (id === 'lokasi') await pageLokasi();
-    else if (id === 'kebutuhan') await pageKebutuhan(); else if (id === 'statistik_user') await pageStatistikUser(); else if (id === 'periode_kepsek') await pagePeriodeKepsek(); else if (id === 'pengawas') await pagePengawas(); else if (id === 'penandatangan') await pagePenandatangan(); else if (id === 'wilayah_binaan') await pageWilayahBinaan(); else if (id === 'riwayat_guru') await pageRiwayatGuru(); else if (id === 'sinkron_dapodik') await pageSinkronDapodik(); else if (id === 'update_data') await pageUpdateData();
+    else if (id === 'kebutuhan') await pageKebutuhan(); else if (id === 'statistik_user') await pageStatistikUser(); else if (id === 'periode_kepsek') await pagePeriodeKepsek(); else if (id === 'pengawas') await pagePengawas(); else if (id === 'penandatangan') await pagePenandatangan(); else if (id.startsWith('wilayah_binaan')) await pageWilayahBinaan(id); else if (id === 'riwayat_guru') await pageRiwayatGuru(); else if (id === 'sinkron_dapodik') await pageSinkronDapodik(); else if (id === 'update_data') await pageUpdateData();
     else if (id.startsWith('sk_')) await pageSK(id);
     else await pageEntity(id);
   }
@@ -1699,26 +1701,35 @@ function openFormPengawas() {
   });
 }
 
-async function pageWilayahBinaan() {
-  $('#ttl').textContent = 'Wilayah Binaan Pengawas';
+const WIL = {
+  wilayah_binaan:      { kat: 'smp',  t: 'Wilayah Binaan Pengawas SMP' },
+  wilayah_binaan_sd:   { kat: 'sd',   t: 'Wilayah Binaan Pengawas SD' },
+  wilayah_binaan_paud: { kat: 'paud', t: 'Wilayah Binaan Pengawas PAUD dan PNF' }
+};
+async function pageWilayahBinaan(id = 'wilayah_binaan') {
+  const W = WIL[id] || WIL.wilayah_binaan;
+  $('#ttl').textContent = W.t;
   $('#view').innerHTML = '<div class="card mu">Memuat…</div>';
-  let rows = [];
-  try { rows = (await api('listWilayah')).rows || []; } catch(e) {}
+  let rows = [], lama = false;
+  try { const r = await api('listWilayah', { kat: W.kat }); rows = r.rows || []; lama = r.kat !== W.kat; } catch(e) {}
+  if (lama) rows = [];   // server belum diperbarui: jangan tampilkan data kategori lain
   $('#view').innerHTML = `<div class="card">
+    ${lama ? '<div class="empty" style="color:#b91c1c">Server (Code.gs) belum diperbarui untuk Wilayah Binaan per jenjang. Pasang Code.gs terbaru lalu deploy versi baru.</div>' : ''}
     <div class="tools"><div class="sp"></div>
-      ${isAdm() ? '<button class="btn sec" id="impWilayah">Impor Excel</button>' : ''}
+      ${isAdm() && !lama ? '<button class="btn sec" id="impWilayah">Impor Excel</button>' : ''}
     </div>
     ${rows.length ? `<div class="tw" style="overflow-x:auto"><table><thead><tr>
       <th>No</th><th>Nama Pengawas</th><th>NIP</th><th>NPSN</th><th>Nama Sekolah</th><th>Jenjang</th><th>Kecamatan</th>
     </tr></thead><tbody>
     ${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nama_pengawas||'')}</td><td>${esc(r.nip||'')}</td><td>${esc(r.npsn||'')}</td><td>${esc(r.nama_sekolah||'')}</td><td>${esc(r.jenjang||'')}</td><td>${esc(r.kecamatan||'')}</td></tr>`).join('')}
-    </tbody></table></div>` : '<div class="empty">Belum ada data. Gunakan Impor Excel.</div>'}
+    </tbody></table></div>` : (lama ? '' : '<div class="empty">Belum ada data. Gunakan Impor Excel.</div>')}
   </div>`;
   addSearchPrint('#view', '#view table');
-  if ($('#impWilayah')) $('#impWilayah').onclick = openImportWilayah;
+  if ($('#impWilayah')) $('#impWilayah').onclick = () => openImportWilayah(id);
 }
 
-function openImportWilayah() {
+function openImportWilayah(id = 'wilayah_binaan') {
+  const W = WIL[id] || WIL.wilayah_binaan;
   const input = document.createElement('input');
   input.type = 'file'; input.accept = '.xlsx,.xls';
   input.onchange = () => {
@@ -1728,9 +1739,9 @@ function openImportWilayah() {
       {k:'jenjang',l:'Jenjang'},{k:'kecamatan',l:'Kecamatan'}
     ];
     showColumnMatch(input.files[0], targets, async data => {
-      await api('importWilayah', { rows: data });
-      toast(data.length + ' data wilayah diimpor', 'ok');
-      pageWilayahBinaan();
+      await api('importWilayah', { rows: data, kat: W.kat });
+      toast(data.length + ' data wilayah diimpor ke ' + W.t, 'ok');
+      pageWilayahBinaan(id);
     });
   };
   input.click();
@@ -1771,41 +1782,70 @@ function _oldImportWilayah() {
   }, { ok: 'Impor' });
 }
 
-async function pagePengawas() {
-  $('#ttl').textContent = 'Data Pengawas Sekolah';
-  $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
-  let rows = [];
-  try { rows = (await api('listPengawas')).rows || []; } catch(e) {}
+let PENG_ROWS = [], PENG_SORT = '';   // PENG_SORT: '' (asli) | 'asc' | 'desc'
+const nipKey = v => String(v || '').replace(/\D/g, '');
+function pengDiurut() {
+  const r = PENG_ROWS.slice();
+  if (!PENG_SORT) return r;
+  const d = PENG_SORT === 'asc' ? 1 : -1;
+  return r.sort((a, b) => {
+    const x = nipKey(a.nip), y = nipKey(b.nip);
+    if (!x && !y) return 0;
+    if (!x) return 1;            // NIP kosong selalu di bawah
+    if (!y) return -1;
+    return d * (x.length - y.length || (x < y ? -1 : x > y ? 1 : 0));
+  });
+}
+function pengBaris() {
   const statusOpt = s => ['Aktif','Tidak Aktif','Pensiun'].map(o => `<option${o===s?' selected':''}>${o}</option>`).join('');
-  const html = `<div class="card">
-    <div class="tools">
-      <div class="sp"></div>
-      ${isAdm() ? '<button class="btn sec" id="impPengawas">Impor Excel</button>' : ''}
-      ${isAdm() ? '<button class="btn" id="addPengawas">+ Tambah</button>' : ''}
-    </div>
-    ${rows.length ? `<div class="tw"><table><thead><tr>
-      <th>No</th><th>Nama</th><th>NUPTK</th><th>NIP</th><th>Status Keaktifan</th><th>Jabatan</th>
-    </tr></thead><tbody>
-    ${rows.map((r,i) => `<tr>
+  return pengDiurut().map((r,i) => `<tr>
       <td>${i+1}</td>
       <td>${esc(r.nama||'–')}</td>
       <td>${esc(r.nuptk||'–')}</td>
       <td>${esc(r.nip||'–')}</td>
       <td><select data-id="${esc(r.id)}" class="st-pengawas"${isAdm() ? '' : ' disabled'}>${statusOpt(r.status||'Aktif')}</select></td>
       <td>${esc(r.jabatan||'–')}</td>
-    </tr>`).join('')}
-    </tbody></table></div>` : '<div class="empty">Belum ada data pengawas. Gunakan Impor Excel.</div>'}
+    </tr>`).join('');
+}
+function pengPasang() {
+  document.querySelectorAll('.st-pengawas').forEach(sel => {
+    sel.onchange = async () => {
+      await api('updatePengawasStatus', { id: sel.dataset.id, status: sel.value });
+      const r = PENG_ROWS.find(x => x.id === sel.dataset.id); if (r) r.status = sel.value;
+      toast('Status diperbarui', 'ok');
+    };
+  });
+}
+function pengPanah() { return PENG_SORT === 'asc' ? ' ▲' : PENG_SORT === 'desc' ? ' ▼' : ' ↕'; }
+async function pagePengawas() {
+  $('#ttl').textContent = 'Data Pengawas Sekolah';
+  $('#view').innerHTML = '<div class="card mu">Memuat data…</div>';
+  PENG_ROWS = []; PENG_SORT = '';
+  try { PENG_ROWS = (await api('listPengawas')).rows || []; } catch(e) {}
+  const html = `<div class="card">
+    <div class="tools">
+      <div class="sp"></div>
+      ${isAdm() ? '<button class="btn sec" id="impPengawas">Impor Excel</button>' : ''}
+      ${isAdm() ? '<button class="btn" id="addPengawas">+ Tambah</button>' : ''}
+    </div>
+    ${PENG_ROWS.length ? `<div class="tw"><table><thead><tr>
+      <th>No</th><th>Nama</th><th>NUPTK</th>
+      <th id="thNip" style="cursor:pointer;user-select:none;white-space:nowrap" title="Klik untuk mengurutkan berdasarkan NIP">NIP<span id="nipArrow">${pengPanah()}</span></th>
+      <th>Status Keaktifan</th><th>Jabatan</th>
+    </tr></thead><tbody>${pengBaris()}</tbody></table></div>` : '<div class="empty">Belum ada data pengawas. Gunakan Impor Excel.</div>'}
   </div>`;
   $('#view').innerHTML = html;
   addSearchPrint('#view', '#view table');
   if ($('#impPengawas')) $('#impPengawas').onclick = () => openImportPengawas();
   if ($('#addPengawas')) $('#addPengawas').onclick = () => openFormPengawas();
-  document.querySelectorAll('.st-pengawas').forEach(sel => {
-    sel.onchange = async () => {
-      await api('updatePengawasStatus', { id: sel.dataset.id, status: sel.value });
-      toast('Status diperbarui', 'ok');
-    };
-  });
+  if ($('#thNip')) $('#thNip').onclick = () => {
+    PENG_SORT = PENG_SORT === '' ? 'asc' : PENG_SORT === 'asc' ? 'desc' : '';   // urut naik -> turun -> semula
+    $('#nipArrow').textContent = pengPanah();
+    $('#view tbody').innerHTML = pengBaris();
+    pengPasang();
+    const q = $('#tblSearch'); if (q && q.value && q.oninput) q.oninput();      // pertahankan hasil pencarian
+  };
+  pengPasang();
 }
 
 /* ---------- update manual data guru & pegawai ---------- */
