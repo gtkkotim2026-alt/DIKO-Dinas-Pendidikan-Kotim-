@@ -2033,11 +2033,12 @@ async function pageEntity(id) {
   const flts = ent.fields.filter(f => f.flt && f.t === 'select');
   $('#view').innerHTML = `<div id="extra"></div><div class="card"><div class="tools"><input id="q" type="search" placeholder="Cari…">
     ${flts.map(f => `<select data-f="${f.k}"><option value="">Semua ${esc(f.l)}</option>${f.o.map(o => `<option>${esc(o)}</option>`).join('')}</select>`).join('')}
-    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp && !RO() ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}${id === 'guru' ? '<button class="btn sec" id="xjn">⬇ Excel Sekolah per Jenjang</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') && !RO() ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
+    <div class="sp"></div>${UPD_IDS.includes(id) ? '<button class="btn sec" id="rfr" title="Ambil data terbaru dari server">↻ Perbarui</button>' : ''}${ent.imp && !RO() ? '<button class="btn sec" id="imp">Impor Excel</button>' : ''}${id === 'guru' ? '<button class="btn sec" id="xjn">⬇ Excel Sekolah per Jenjang</button>' : ''}${id === 'sekolah' && S.user.role !== 'sekolah' ? '<button class="btn sec" id="rks">📊 Rekap Sekolah</button>' : ''}<button class="btn sec" id="exp">Ekspor CSV</button>${ent.ops.includes('create') && !RO() ? '<button class="btn" id="add">+ Tambah</button>' : ''}</div><div id="tbl"></div></div>`;
   $('#q').oninput = e => { V.q = e.target.value; V.page = 1; drawTable(); };
   $$('[data-f]').forEach(s => s.onchange = () => { V.flt[s.dataset.f] = s.value; V.page = 1; drawTable(); });
   $('#exp').onclick = exportCSV;
   if ($('#xjn')) $('#xjn').onclick = openExcelJenjang;
+  if ($('#rks')) $('#rks').onclick = openRekapSekolah;
   if ($('#imp')) $('#imp').onclick = openImport;
   if ($('#rfr')) $('#rfr').onclick = async e => {
     const b = e.currentTarget; b.disabled = true;
@@ -2513,6 +2514,247 @@ async function buildExcelJenjang(o) {
   sheets.forEach(([j, ws]) => XLSX.utils.book_append_sheet(wb, ws, j));
   const tgl = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `DIKO-Sekolah-per-Jenjang${o.honor ? '-dengan-Honor' : ''}-${tgl}.xlsx`);
+}
+
+/* ---------- Rekap Sekolah (Word / Excel) – berdasarkan data Dapodik yang sudah diimpor ke DIKO ---------- */
+const RK_STATUS = ['PNS', 'CPNS', 'PNS Depag', 'PPPK', 'PPPK Paruh Waktu', 'GTY/PTY', 'Guru Honor Sekolah', 'Tenaga Honor Sekolah', 'Honor Daerah TK.II Kab/Kota', 'Honor Daerah TK.I Provinsi', 'Honorer', 'Lainnya'];
+const RK_JORD = ['KB', 'TPA', 'SPS', 'TK', 'PAUD', 'SD', 'SMP', 'PKBM', 'SKB'];
+const RK_BLN = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+const rkS = v => String(v == null ? '' : v).trim();
+const rkN = v => { const n = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
+const rkPct = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '–';
+const rkRasio = (siswa, guru) => guru && siswa ? (siswa / guru).toFixed(1).replace('.', ',') + ' : 1' : '–';
+const rkAsn = st => /^(pns|cpns|pppk)/i.test(rkS(st));
+const rkKey = s => rkS(s).replace(/\s+/g, ' ').toLowerCase();
+const rkJOrd = a => a.slice().sort((x, y) => { const i = RK_JORD.indexOf(x), j = RK_JORD.indexOf(y); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || x.localeCompare(y, 'id'); });
+const rkSum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+const rkTop = (map, n = 1) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'id')).slice(0, n);
+
+/* ----- hitung seluruh rekap menjadi model (sections → blocks) ----- */
+function rkBuildReport(sek, guru, o) {
+  const jj = s => rkS(s.jenjang) || '(Belum diisi)';
+  const stS = s => { const v = rkS(s.status_sekolah).toLowerCase(); return v.includes('negeri') ? 'Negeri' : v.includes('swasta') ? 'Swasta' : 'Belum diisi'; };
+  const kc = s => rkS(s.kecamatan) || '(Belum diisi)';
+  const list = sek.filter(s => o.jenjang.includes(jj(s)) && (!o.status || stS(s) === o.status) && (!o.kec || kc(s) === o.kec));
+  const M = {};
+  list.forEach(s => { M[rkS(s.npsn)] = { npsn: rkS(s.npsn), nama: rkS(s.nama), j: jj(s), st: stS(s), kec: kc(s), ak: rkS(s.akreditasi) || '-', siswa: rkN(s.jumlah_siswa), ptk: 0, gur: 0, kep: 0, tdk: 0, lain: 0, gasn: 0 }; });
+  let nonInduk = 0;
+  const P = [];
+  guru.forEach(g => {
+    const m = M[rkS(g.npsn_sekolah)]; if (!m) return;
+    if (o.noInduk && /non/i.test(rkS(g.status_tugas))) { nonInduk++; return; }
+    const jenis = rkS(g.jenis_ptk) || 'Belum diisi';
+    m.ptk++;
+    if (jenis === 'Guru') { m.gur++; if (rkAsn(g.status)) m.gasn++; } else if (jenis === 'Kepala Sekolah') m.kep++; else if (jenis === 'Tenaga Kependidikan') m.tdk++; else m.lain++;
+    P.push({ g, m, jenis, st: rkS(g.status) || 'Belum diisi', jk: /^l/i.test(rkS(g.jenis_kelamin)) ? 'L' : /^p/i.test(rkS(g.jenis_kelamin)) ? 'P' : '', jab: rkS(g.jabatan_ptk), mapel: rkS(g.mapel) });
+  });
+  const C = P.filter(x => o.cak === 'guru' ? x.jenis === 'Guru' : o.cak === 'guru_kepsek' ? (x.jenis === 'Guru' || x.jenis === 'Kepala Sekolah') : true);
+  const cakTxt = { semua: 'Semua PTK (guru, kepala sekolah, tenaga kependidikan)', guru_kepsek: 'Guru dan Kepala Sekolah', guru: 'Guru saja' }[o.cak];
+  const S = Object.values(M);
+  const N = S.length;
+  const JL = rkJOrd([...new Set(S.map(m => m.j))]);
+  const ag = arr => ({ n: arr.length, neg: arr.filter(m => m.st === 'Negeri').length, sw: arr.filter(m => m.st === 'Swasta').length, bl: arr.filter(m => m.st === 'Belum diisi').length, siswa: rkSum(arr, m => m.siswa), ptk: rkSum(arr, m => m.ptk), gur: rkSum(arr, m => m.gur), kep: rkSum(arr, m => m.kep), tdk: rkSum(arr, m => m.tdk), lain: rkSum(arr, m => m.lain), gasn: rkSum(arr, m => m.gasn) });
+  const T = ag(S);
+  const sorted = a => a.slice().sort((x, y) => x.nama.localeCompare(y.nama, 'id'));
+  const sections = [];
+  const insight = [];
+
+  /* periode Dapodik */
+  let per = null;
+  guru.forEach(g => {
+    const t = rkN(g.tahun_dapodik); if (!t) return;
+    const b = rkS(g.bulan_dapodik).toLowerCase(); let bi = RK_BLN.indexOf(b); if (bi < 0 && rkN(b) >= 1 && rkN(b) <= 12) bi = rkN(b) - 1;
+    const key = t * 100 + bi + 1; if (!per || key > per.key) per = { key, t, b: bi >= 0 ? RK_BLN[bi][0].toUpperCase() + RK_BLN[bi].slice(1) : rkS(g.bulan_dapodik) };
+  });
+  const perTxt = per ? `periode impor Dapodik ${per.b} ${per.t}`.replace('  ', ' ') : 'periode impor Dapodik belum tercatat';
+
+  /* ===== 1. Jenjang ===== */
+  if (o.sec.includes(1)) {
+    const rows = JL.map((j, i) => { const a = ag(S.filter(m => m.j === j)); return [i + 1, j, a.n, rkPct(a.n, N), a.neg, a.sw, a.siswa, a.ptk, a.gur, a.kep, a.tdk]; });
+    rows.push(['', 'JUMLAH', T.n, N ? '100%' : '–', T.neg, T.sw, T.siswa, T.ptk, T.gur, T.kep, T.tdk]);
+    const blocks = [{ caption: 'Tabel 1.1 Jumlah Sekolah per Jenjang', head: ['No', 'Jenjang', 'Jumlah Sekolah', '% Sekolah', 'Negeri', 'Swasta', 'Jumlah Siswa', 'Jumlah PTK', 'Guru', 'Kepala Sekolah', 'Tenaga Kependidikan'], rows, total: 1 }];
+    if (o.rinci) JL.forEach((j, k) => {
+      const a = sorted(S.filter(m => m.j === j));
+      blocks.push({ caption: `Tabel 1.${k + 2} Daftar Sekolah Jenjang ${j} (${a.length} sekolah)`, head: ['No', 'NPSN', 'Nama Sekolah', 'Status', 'Kecamatan', 'Akreditasi', 'Jumlah Siswa', 'Guru', 'Jumlah PTK'], rows: a.map((m, i) => [i + 1, m.npsn, m.nama, m.st, m.kec, m.ak, m.siswa, m.gur, m.ptk]).concat([['', '', 'JUMLAH', '', '', '', rkSum(a, m => m.siswa), rkSum(a, m => m.gur), rkSum(a, m => m.ptk)]]), total: 1 });
+    });
+    sections.push({ id: 1, sheet: '1 Jenjang', title: '1. Rekap Sekolah per Jenjang', intro: 'Jumlah satuan pendidikan menurut jenjang, beserta jumlah siswa dan pendidik/tenaga kependidikan (PTK) yang terdata di Dapodik.', blocks });
+  }
+  /* ===== 2. Status sekolah ===== */
+  if (o.sec.includes(2)) {
+    const showBl = T.bl > 0;
+    const rowsA = JL.map((j, i) => { const a = ag(S.filter(m => m.j === j)); return [i + 1, j, a.neg, a.sw].concat(showBl ? [a.bl] : []).concat([a.n, rkPct(a.neg, a.n), rkPct(a.sw, a.n)]); });
+    rowsA.push(['', 'JUMLAH', T.neg, T.sw].concat(showBl ? [T.bl] : []).concat([T.n, rkPct(T.neg, T.n), rkPct(T.sw, T.n)]));
+    const stList = ['Negeri', 'Swasta'].concat(showBl ? ['Belum diisi'] : []);
+    const rowsB = stList.map(st => { const a = ag(S.filter(m => m.st === st)); return [st, a.n, a.siswa, a.ptk, a.gur, a.gasn, a.gur - a.gasn, rkRasio(a.siswa, a.gur), a.n ? Math.round(a.siswa / a.n) : 0]; });
+    rowsB.push(['JUMLAH', T.n, T.siswa, T.ptk, T.gur, T.gasn, T.gur - T.gasn, rkRasio(T.siswa, T.gur), T.n ? Math.round(T.siswa / T.n) : 0]);
+    const rowsC = [];
+    JL.forEach(j => stList.forEach(st => { const a = ag(S.filter(m => m.j === j && m.st === st)); if (a.n) rowsC.push([j, st, a.n, a.siswa, a.ptk, a.gur, rkRasio(a.siswa, a.gur), Math.round(a.siswa / a.n)]); }));
+    sections.push({ id: 2, sheet: '2 Status Sekolah', title: '2. Rekap Status Sekolah (Negeri / Swasta)', intro: 'Sebaran sekolah negeri dan swasta pada tiap jenjang, serta perbandingan jumlah siswa, guru, dan rasio siswa terhadap guru.', blocks: [
+      { caption: 'Tabel 2.1 Jumlah Sekolah menurut Jenjang dan Status', head: ['No', 'Jenjang', 'Negeri', 'Swasta'].concat(showBl ? ['Belum diisi'] : []).concat(['Jumlah', '% Negeri', '% Swasta']), rows: rowsA, total: 1 },
+      { caption: 'Tabel 2.2 Perbandingan Sekolah Negeri dan Swasta', head: ['Status', 'Jumlah Sekolah', 'Jumlah Siswa', 'Jumlah PTK', 'Guru', 'Guru ASN', 'Guru Non-ASN', 'Rasio Siswa : Guru', 'Rata-rata Siswa/Sekolah'], rows: rowsB, total: 1 },
+      { caption: 'Tabel 2.3 Rincian per Jenjang dan Status', head: ['Jenjang', 'Status', 'Sekolah', 'Siswa', 'PTK', 'Guru', 'Rasio Siswa : Guru', 'Rata-rata Siswa/Sekolah'], rows: rowsC }] });
+  }
+  /* ===== 3. Status kepegawaian ===== */
+  const stCnt = new Map(); C.forEach(x => stCnt.set(x.st, (stCnt.get(x.st) || 0) + 1));
+  const stCols = RK_STATUS.filter(s => stCnt.has(s)).concat([...stCnt.keys()].filter(s => !RK_STATUS.includes(s) && s !== 'Belum diisi').sort()).concat(stCnt.has('Belum diisi') ? ['Belum diisi'] : []);
+  if (o.sec.includes(3)) {
+    const NC = C.length, asn = C.filter(x => rkAsn(x.st)).length;
+    const rowsA = stCols.map((s, i) => { const a = C.filter(x => x.st === s); return [i + 1, s, rkAsn(s) ? 'ASN' : 'Non-ASN', a.filter(x => x.jk === 'L').length, a.filter(x => x.jk === 'P').length, a.length, rkPct(a.length, NC)]; });
+    rowsA.push(['', 'JUMLAH', '', C.filter(x => x.jk === 'L').length, C.filter(x => x.jk === 'P').length, NC, NC ? '100%' : '–']);
+    const matrix = (keys, keyFn, label) => { const rows = keys.map(k => { const a = C.filter(x => keyFn(x) === k); return [k].concat(stCols.map(s => a.filter(x => x.st === s).length)).concat([a.length, a.filter(x => rkAsn(x.st)).length, a.filter(x => !rkAsn(x.st)).length]); });
+      rows.push(['JUMLAH'].concat(stCols.map(s => C.filter(x => x.st === s).length)).concat([NC, asn, NC - asn])); return { head: [label].concat(stCols).concat(['Jumlah', 'ASN', 'Non-ASN']), rows, total: 1 }; };
+    const blocks = [
+      { caption: `Tabel 3.1 Jumlah ${cakTxt.split(' (')[0]} menurut Status Kepegawaian`, head: ['No', 'Status Kepegawaian', 'Kelompok', 'Laki-laki', 'Perempuan', 'Jumlah', '%'], rows: rowsA, total: 1 },
+      Object.assign({ caption: 'Tabel 3.2 Status Kepegawaian menurut Jenjang' }, matrix(JL, x => x.m.j, 'Jenjang')),
+      Object.assign({ caption: 'Tabel 3.3 Status Kepegawaian menurut Status Sekolah' }, matrix(['Negeri', 'Swasta'].concat(S.some(m => m.st === 'Belum diisi') ? ['Belum diisi'] : []), x => x.m.st, 'Status Sekolah'))];
+    const jenisL = [...new Set(C.map(x => x.jenis))].sort((a, b) => ['Guru', 'Kepala Sekolah', 'Tenaga Kependidikan'].indexOf(a) - ['Guru', 'Kepala Sekolah', 'Tenaga Kependidikan'].indexOf(b));
+    if (o.cak !== 'guru') blocks.push(Object.assign({ caption: 'Tabel 3.4 Status Kepegawaian menurut Jenis PTK' }, matrix(jenisL, x => x.jenis, 'Jenis PTK')));
+    if (o.rinci) JL.forEach((j, k) => {
+      const a = sorted(S.filter(m => m.j === j)); const rows = a.map((m, i) => { const c = C.filter(x => x.m === m); return [i + 1, m.nama, m.st].concat(stCols.map(s => c.filter(x => x.st === s).length)).concat([c.length]); });
+      rows.push(['', 'JUMLAH', ''].concat(stCols.map(s => C.filter(x => x.m.j === j && x.st === s).length)).concat([C.filter(x => x.m.j === j).length]));
+      blocks.push({ caption: `Tabel 3.${blocks.length + 1} Status Kepegawaian per Sekolah – Jenjang ${j}`, head: ['No', 'Nama Sekolah', 'Status'].concat(stCols).concat(['Jumlah']), rows, total: 1 });
+    });
+    sections.push({ id: 3, sheet: '3 Status Kepegawaian', title: '3. Rekap Guru menurut Status Kepegawaian', intro: `Cakupan: ${cakTxt}. ASN = PNS, CPNS, PNS Depag, PPPK, dan PPPK Paruh Waktu; selebihnya dikelompokkan Non-ASN.`, blocks });
+  }
+  /* ===== 4. Jabatan PTK + mapel ===== */
+  const jabMap = new Map(), jabLabel = {};
+  const jabOf = x => { const k = rkKey(x.jab) || '(belum diisi)'; const lb = rkS(x.jab).replace(/\s+/g, ' ') || '(Belum diisi)'; if (!jabLabel[k] || (/^[a-z]/.test(jabLabel[k]) && /^[A-Z]/.test(lb))) jabLabel[k] = lb; return k; };
+  C.forEach(x => { x.jk4 = jabOf(x); jabMap.set(x.jk4, (jabMap.get(x.jk4) || 0) + 1); });
+  const jabKeys = [...jabMap.keys()].sort((a, b) => jabMap.get(b) - jabMap.get(a) || jabLabel[a].localeCompare(jabLabel[b], 'id'));
+  const mapelLabel = {}, mapelCnt = new Map();
+  C.forEach(x => { x.mps = [...new Set(x.mapel.split(/[;,\n|]+/).map(v => v.replace(/\s+/g, ' ').trim()).filter(Boolean).map(v => { const k = v.toLowerCase(); if (!mapelLabel[k] || (/^[a-z]/.test(mapelLabel[k]) && /^[A-Z]/.test(v))) mapelLabel[k] = v; return k; }))]; if (!x.mps.length) { mapelLabel['(belum diisi)'] = '(Belum diisi)'; x.mps = ['(belum diisi)']; } x.mps.forEach(k => mapelCnt.set(k, (mapelCnt.get(k) || 0) + 1)); });
+  const mapelKeys = [...mapelCnt.keys()].sort((a, b) => mapelCnt.get(b) - mapelCnt.get(a) || mapelLabel[a].localeCompare(mapelLabel[b], 'id'));
+  if (o.sec.includes(4)) {
+    const NC = C.length;
+    const cnt3 = a => [a.length, a.filter(x => rkAsn(x.st)).length, a.filter(x => !rkAsn(x.st)).length];
+    const rowsA = jabKeys.map((k, i) => { const a = C.filter(x => x.jk4 === k); return [i + 1, jabLabel[k], a.filter(x => x.jk === 'L').length, a.filter(x => x.jk === 'P').length].concat(cnt3(a)).concat([rkPct(a.length, NC)]); });
+    rowsA.push(['', 'JUMLAH', C.filter(x => x.jk === 'L').length, C.filter(x => x.jk === 'P').length].concat(cnt3(C)).concat([NC ? '100%' : '–']));
+    const rowsB = []; jabKeys.forEach(k => { const a = C.filter(x => x.jk4 === k); const mm = new Map(); a.forEach(x => x.mps.forEach(m => mm.set(m, (mm.get(m) || 0) + 1)));
+      [...mm.entries()].sort((p, q) => q[1] - p[1] || mapelLabel[p[0]].localeCompare(mapelLabel[q[0]], 'id')).forEach(([m, n]) => { const b = a.filter(x => x.mps.includes(m)); rowsB.push([jabLabel[k], mapelLabel[m], n, b.filter(x => rkAsn(x.st)).length, b.filter(x => !rkAsn(x.st)).length]); }); });
+    const rowsC = mapelKeys.map((k, i) => { const a = C.filter(x => x.mps.includes(k)); return [i + 1, mapelLabel[k], a.length, a.filter(x => rkAsn(x.st)).length, a.filter(x => !rkAsn(x.st)).length, a.filter(x => x.jk === 'L').length, a.filter(x => x.jk === 'P').length]; });
+    const matJ = (keys, lab, fn) => { const rows = keys.map(k => { const a = C.filter(x => fn(x, k)); return [lab[k]].concat(JL.map(j => a.filter(x => x.m.j === j).length)).concat([a.length]); });
+      rows.push(['JUMLAH PTK'].concat(JL.map(j => C.filter(x => x.m.j === j).length)).concat([NC])); return rows; };
+    sections.push({ id: 4, sheet: '4 Jabatan & Mapel', title: '4. Rekap PTK menurut Jabatan dan Mata Pelajaran', intro: `Cakupan: ${cakTxt}. Guru yang mengampu lebih dari satu mata pelajaran dihitung pada setiap mata pelajarannya; jumlah PTK berbeda tercatat ${NC.toLocaleString('id-ID')} orang.`, blocks: [
+      { caption: 'Tabel 4.1 Jumlah PTK menurut Jabatan PTK', head: ['No', 'Jabatan PTK', 'Laki-laki', 'Perempuan', 'Jumlah', 'ASN', 'Non-ASN', '%'], rows: rowsA, total: 1 },
+      { caption: 'Tabel 4.2 Jumlah PTK menurut Jabatan PTK dan Mata Pelajaran yang Diajarkan', head: ['Jabatan PTK', 'Mata Pelajaran', 'Jumlah', 'ASN', 'Non-ASN'], rows: rowsB },
+      { caption: 'Tabel 4.3 Jumlah Guru menurut Mata Pelajaran yang Diajarkan', head: ['No', 'Mata Pelajaran', 'Jumlah', 'ASN', 'Non-ASN', 'Laki-laki', 'Perempuan'], rows: rowsC },
+      { caption: 'Tabel 4.4 Jabatan PTK menurut Jenjang', head: ['Jabatan PTK'].concat(JL).concat(['Jumlah']), rows: matJ(jabKeys, jabLabel, (x, k) => x.jk4 === k), total: 1 },
+      { caption: 'Tabel 4.5 Mata Pelajaran menurut Jenjang', head: ['Mata Pelajaran'].concat(JL).concat(['Jumlah']), rows: matJ(mapelKeys, mapelLabel, (x, k) => x.mps.includes(k)), total: 0 }] });
+  }
+  /* ===== 5. Per kecamatan ===== */
+  const KL = [...new Set(S.map(m => m.kec))].sort((a, b) => (a.startsWith('(') - b.startsWith('(')) || a.localeCompare(b, 'id'));
+  if (o.sec.includes(5)) {
+    const rows = KL.map((k, i) => { const arr = S.filter(m => m.kec === k), a = ag(arr); return [i + 1, k].concat(JL.map(j => arr.filter(m => m.j === j).length)).concat([a.n, a.neg, a.sw, a.siswa, a.ptk, a.gur]); });
+    rows.push(['', 'JUMLAH'].concat(JL.map(j => S.filter(m => m.j === j).length)).concat([T.n, T.neg, T.sw, T.siswa, T.ptk, T.gur]));
+    const blocks = [{ caption: 'Tabel 5.1 Jumlah Sekolah per Kecamatan', head: ['No', 'Kecamatan'].concat(JL).concat(['Jumlah Sekolah', 'Negeri', 'Swasta', 'Jumlah Siswa', 'Jumlah PTK', 'Guru']), rows, total: 1 }];
+    if (o.rinci) KL.forEach((k, i) => { const a = sorted(S.filter(m => m.kec === k)).sort((x, y) => JL.indexOf(x.j) - JL.indexOf(y.j) || x.nama.localeCompare(y.nama, 'id'));
+      blocks.push({ caption: `Tabel 5.${i + 2} Daftar Sekolah Kecamatan ${k} (${a.length} sekolah)`, head: ['No', 'NPSN', 'Nama Sekolah', 'Jenjang', 'Status', 'Akreditasi', 'Jumlah Siswa', 'Guru', 'Jumlah PTK'], rows: a.map((m, n) => [n + 1, m.npsn, m.nama, m.j, m.st, m.ak, m.siswa, m.gur, m.ptk]).concat([['', '', 'JUMLAH', '', '', '', rkSum(a, m => m.siswa), rkSum(a, m => m.gur), rkSum(a, m => m.ptk)]]), total: 1 }); });
+    sections.push({ id: 5, sheet: '5 Per Kecamatan', title: '5. Rekap Sekolah per Kecamatan', intro: 'Sebaran satuan pendidikan menurut kecamatan, jenjang, dan status sekolah.', blocks });
+  }
+
+  /* ===== Ringkasan, informasi penting & catatan kualitas data ===== */
+  const topJ = rkTop(new Map(JL.map(j => [j, S.filter(m => m.j === j).length])));
+  const topK = rkTop(new Map(KL.map(k => [k, S.filter(m => m.kec === k).length])), 3);
+  if (N) {
+    if (topJ.length) insight.push(`Jenjang dengan sekolah terbanyak adalah ${topJ[0][0]} (${topJ[0][1].toLocaleString('id-ID')} sekolah, ${rkPct(topJ[0][1], N)} dari seluruh sekolah).`);
+    insight.push(`Terdapat ${T.neg.toLocaleString('id-ID')} sekolah negeri (${rkPct(T.neg, N)}) dan ${T.sw.toLocaleString('id-ID')} sekolah swasta (${rkPct(T.sw, N)})${T.bl ? `; ${T.bl} sekolah belum diisi status negeri/swasta` : ''}.`);
+    const kk = topK.filter(x => !x[0].startsWith('(')); if (kk.length) insight.push('Kecamatan dengan sekolah terbanyak: ' + kk.map(x => `${x[0]} (${x[1]})`).join(', ') + '.');
+    if (T.gur) insight.push(`Rasio siswa terhadap guru secara keseluruhan ${rkRasio(T.siswa, T.gur)}; rata-rata ${Math.round(T.siswa / N).toLocaleString('id-ID')} siswa per sekolah.`);
+  }
+  const stReal = new Map([...stCnt].filter(e => e[0] !== 'Belum diisi'));
+  if (C.length && stReal.size) { const ts = rkTop(stReal)[0]; const asn = C.filter(x => rkAsn(x.st)).length;
+    insight.push(`Dari ${C.length.toLocaleString('id-ID')} PTK (${cakTxt.split(' (')[0]}), ${asn.toLocaleString('id-ID')} orang (${rkPct(asn, C.length)}) berstatus ASN dan ${(C.length - asn).toLocaleString('id-ID')} orang (${rkPct(C.length - asn, C.length)}) Non-ASN. Status kepegawaian terbanyak: ${ts[0]} (${ts[1].toLocaleString('id-ID')} orang).`); }
+  const tj = jabKeys.filter(k => jabLabel[k] !== '(Belum diisi)')[0]; if (tj) insight.push(`Jabatan PTK terbanyak: ${jabLabel[tj]} (${jabMap.get(tj).toLocaleString('id-ID')} orang).`);
+  const tm = mapelKeys.filter(k => mapelLabel[k] !== '(Belum diisi)')[0]; if (tm) insight.push(`Mata pelajaran dengan guru terbanyak: ${mapelLabel[tm]} (${mapelCnt.get(tm).toLocaleString('id-ID')} guru).`);
+  const notes = [];
+  const q1 = S.filter(m => m.kec === '(Belum diisi)').length, q2 = T.bl, q3 = S.filter(m => !m.siswa).length, q4 = S.filter(m => !m.ptk).length;
+  const q5 = P.filter(x => x.st === 'Belum diisi').length, q6 = P.filter(x => x.jenis === 'Guru' && !x.mapel).length, q7 = P.filter(x => !x.jab).length;
+  if (q1) notes.push(`${q1} sekolah belum memiliki data kecamatan.`); if (q2) notes.push(`${q2} sekolah belum diisi status negeri/swasta.`);
+  if (q3) notes.push(`${q3} sekolah belum memiliki jumlah siswa (rasio siswa : guru dapat tidak akurat).`); if (q4) notes.push(`${q4} sekolah belum memiliki data PTK yang terimpor dari Dapodik.`);
+  if (q5) notes.push(`${q5} PTK belum diisi status kepegawaian.`); if (q6) notes.push(`${q6} guru belum diisi mata pelajaran yang diajarkan.`); if (q7) notes.push(`${q7} PTK belum diisi jabatan PTK.`);
+  if (nonInduk) notes.push(`${nonInduk} PTK berstatus tugas Non Induk tidak dihitung agar tidak terjadi hitungan ganda.`);
+  if (!notes.length) notes.push('Tidak ditemukan data penting yang kosong pada cakupan rekap ini.');
+  const figs = [['Jumlah sekolah', T.n], ['Sekolah negeri', T.neg], ['Sekolah swasta', T.sw], ['Jumlah jenjang', JL.length], ['Jumlah kecamatan', KL.filter(k => !k.startsWith('(')).length], ['Jumlah siswa', T.siswa], ['Jumlah PTK', T.ptk], ['Guru', T.gur], ['Kepala sekolah', T.kep], ['Tenaga kependidikan', T.tdk], ['Guru ASN', T.gasn], ['Guru Non-ASN', T.gur - T.gasn], ['Rasio siswa : guru', rkRasio(T.siswa, T.gur)]];
+  sections.unshift({ id: 0, sheet: 'Ringkasan', title: 'Ringkasan', intro: '', blocks: [
+    { caption: 'Angka Utama', head: ['Indikator', 'Nilai'], rows: figs },
+    { caption: 'Informasi Penting', text: insight.length ? insight : ['Tidak ada data pada cakupan yang dipilih.'] },
+    { caption: 'Catatan Kualitas Data', text: notes }] });
+
+  const filt = [`Jenjang: ${o.jenjang.join(', ')}`, `Status sekolah: ${o.status || 'Negeri dan Swasta'}`, `Kecamatan: ${o.kec || 'Semua kecamatan'}`, `Cakupan PTK: ${cakTxt}`];
+  return { title: 'REKAPITULASI DATA SEKOLAH DAN PENDIDIK / TENAGA KEPENDIDIKAN', sub: 'Dinas Pendidikan Kabupaten Kotawaringin Timur', source: `Sumber data: Dapodik (diimpor ke DIKO), ${perTxt}`, filt, date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), sections };
+}
+
+/* ----- keluaran Word (.doc, kertas A4 lanskap) ----- */
+function rkWordHtml(rep) {
+  const f = v => typeof v === 'number' ? v.toLocaleString('id-ID') : esc(v == null ? '' : v);
+  const isNum = v => typeof v === 'number' || /^[\d.,]+%$|^[\d.,]+ : 1$/.test(String(v));
+  const tbl = b => `<p class="cap" align="left">${esc(b.caption)}</p><table width="100%" cellspacing="0" cellpadding="2" align="left"><thead><tr>${b.head.map(h => `<th align="center">${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r, i) => `<tr${b.total && i === b.rows.length - 1 ? ' class="tot"' : ''}>${r.map(v => `<td align="${isNum(v) ? 'right' : 'left'}"${b.total && i === b.rows.length - 1 ? ' style="font-weight:bold;background:#eef3fb"' : ''}>${f(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const body = rep.sections.map(s => `<h2 align="left">${esc(s.title)}</h2>${s.intro ? `<p class="in" align="left">${esc(s.intro)}</p>` : ''}${s.blocks.map(b => b.text ? `<p class="cap" align="left">${esc(b.caption)}</p><ul>${b.text.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : tbl(b)).join('')}`).join('');
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Rekap Sekolah</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:1.5cm 1.5cm 1.5cm 1.5cm}div.Section1{page:Section1}
+body{font-family:Calibri,Arial,sans-serif;font-size:10pt;color:#111}h1{font-size:15pt;text-align:center;margin:0}p.c{text-align:center;margin:2pt 0}
+h2{font-size:12.5pt;color:#1e3a8a;border-bottom:1.5pt solid #1e3a8a;padding-bottom:2pt;margin:16pt 0 6pt}.in{margin:2pt 0 6pt;color:#333}
+.cap{font-weight:bold;margin:10pt 0 3pt;font-size:10pt}table{border-collapse:collapse;width:100%;margin-bottom:6pt}th{background:#dbe7ff;border:.75pt solid #7f93b8;padding:3pt 4pt;font-size:9pt;text-align:center}
+td{border:.75pt solid #9aa7bd;padding:2.5pt 4pt;font-size:9pt;vertical-align:top}td.n{text-align:right}tr.tot td{font-weight:bold;background:#eef3fb}
+.meta td{border:0;padding:1pt 4pt;font-size:9.5pt}li{margin:2pt 0}</style></head><body><div class="Section1">
+<h1 align="center">${esc(rep.title)}</h1><p class="c" align="center" style="font-size:11pt"><b>${esc(rep.sub)}</b></p><p class="c" align="center" style="font-size:9.5pt">${esc(rep.source)}</p><p class="c" align="center" style="font-size:9.5pt">${rep.filt.map(esc).join(' &nbsp;|&nbsp; ')}</p><p class="c" align="center" style="font-size:9pt;color:#555">Dicetak pada ${esc(rep.date)} melalui DIKO</p>${body}</div></body></html>`;
+}
+
+/* ----- keluaran Excel ----- */
+function rkExcelWb(rep) {
+  const wb = XLSX.utils.book_new();
+  rep.sections.forEach(s => {
+    const aoa = [[s.id ? s.title : rep.title], [rep.sub], [rep.source], [rep.filt.join(' | ')]]; if (s.intro) aoa.push([s.intro]); aoa.push([]);
+    const w = [];
+    const track = r => r.forEach((v, i) => { w[i] = Math.max(w[i] || 6, Math.min(48, String(v == null ? '' : v).length + 2)); });
+    s.blocks.forEach(b => { aoa.push([b.caption]);
+      if (b.text) b.text.forEach(t => aoa.push(['• ' + t])); else { aoa.push(b.head); track(b.head); b.rows.forEach(r => { aoa.push(r); track(r); }); }
+      aoa.push([]); });
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map(x => ({ wch: x }));
+    XLSX.utils.book_append_sheet(wb, ws, s.sheet.slice(0, 31));
+  });
+  return wb;
+}
+
+/* ----- dialog pilihan ----- */
+async function openRekapSekolah() {
+  const btn = $('#rks'); if (btn) btn.disabled = true;
+  let sek, guru;
+  try { [sek, guru] = await Promise.all([api('list', { entity: 'sekolah' }).then(r => r.rows || []), api('list', { entity: 'guru' }).then(r => r.rows || [])]); }
+  catch (e) { if (btn) btn.disabled = false; return toast(e.message, 'er'); }
+  if (btn) btn.disabled = false;
+  if (!sek.length) return toast('Belum ada data sekolah.', 'er');
+  const JL = rkJOrd([...new Set(sek.map(s => rkS(s.jenjang) || '(Belum diisi)'))]);
+  const KC = [...new Set(sek.map(s => rkS(s.kecamatan)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  const SEC = [[1, 'Jenjang Sekolah', 'Jumlah sekolah, siswa, dan PTK per jenjang'], [2, 'Status Sekolah (Negeri / Swasta)', 'Perbandingan negeri-swasta per jenjang, rasio siswa : guru'], [3, 'Jumlah Guru per Status Kepegawaian', 'PNS, PPPK, honor, dll. per jenjang, status sekolah, dan jenis PTK'], [4, 'Jabatan PTK dan Mata Pelajaran', 'Jumlah PTK per jabatan, mapel yang diajarkan, dan sebarannya per jenjang'], [5, 'Sekolah per Kecamatan', 'Sebaran sekolah menurut kecamatan, jenjang, dan status']];
+  const chk = (id, label, sub, on = true) => `<label style="display:flex;align-items:flex-start;gap:8px;margin:0 0 8px;font-weight:600"><input type="checkbox" id="${id}"${on ? ' checked' : ''} style="width:auto;margin-top:3px"><span>${label}${sub ? `<span class="mu" style="display:block;font-weight:400;font-size:12px">${sub}</span>` : ''}</span></label>`;
+  const body = `<p class="mu" style="margin-top:0">Rekap dibuat dari data Dapodik yang sudah diimpor ke DIKO (Data Sekolah dan Data Guru/PTK). Pilih data yang ingin dimuat.</p>
+  <div class="fg">
+    <div class="full"><label>Data yang dimuat</label>${SEC.map(s => chk('rk_s' + s[0], `${s[0]}. ${s[1]}`, s[2])).join('')}</div>
+    <div class="full"><label>Jenjang</label><div style="display:flex;gap:16px;flex-wrap:wrap">${JL.map((j, i) => `<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600"><input type="checkbox" class="rk_j" value="${esc(j)}" checked style="width:auto"> ${esc(j)}</label>`).join('')}</div></div>
+    <div><label>Status Sekolah</label><select id="rk_st"><option value="">Negeri &amp; Swasta</option><option>Negeri</option><option>Swasta</option></select></div>
+    <div><label>Kecamatan</label><select id="rk_kc"><option value="">Semua kecamatan</option>${KC.map(k => `<option>${esc(k)}</option>`).join('')}</select></div>
+    <div class="full"><label>Cakupan PTK (untuk bagian 3 dan 4)</label><select id="rk_cak"><option value="semua">Semua PTK (guru, kepala sekolah, tenaga kependidikan)</option><option value="guru_kepsek">Guru dan Kepala Sekolah</option><option value="guru">Guru saja</option></select></div>
+    <div class="full">${chk('rk_ni', 'Jangan hitung PTK berstatus tugas Non Induk', 'Mencegah hitungan ganda untuk PTK yang tercatat di lebih dari satu sekolah.')}${chk('rk_rinci', 'Sertakan daftar rinci per sekolah', 'Daftar sekolah per jenjang dan per kecamatan serta status kepegawaian per sekolah (dokumen menjadi lebih panjang).')}</div>
+    <div class="full"><label>Format file</label><div style="display:flex;gap:22px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600"><input type="radio" name="rk_fmt" value="word" checked style="width:auto"> Word (.doc)</label><label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600"><input type="radio" name="rk_fmt" value="excel" style="width:auto"> Excel (.xlsx)</label></div></div>
+  </div>`;
+  modal('Rekap Sekolah', body, async m => {
+    const sec = SEC.map(s => s[0]).filter(i => $('#rk_s' + i, m).checked);
+    if (!sec.length) throw new Error('Pilih minimal satu data yang akan dimuat.');
+    const jenjang = $$('.rk_j', m).filter(c => c.checked).map(c => c.value);
+    if (!jenjang.length) throw new Error('Pilih minimal satu jenjang.');
+    const fmt = $('input[name=rk_fmt]:checked', m).value;
+    const rep = rkBuildReport(sek, guru, { sec, jenjang, status: $('#rk_st', m).value, kec: $('#rk_kc', m).value, cak: $('#rk_cak', m).value, noInduk: $('#rk_ni', m).checked, rinci: $('#rk_rinci', m).checked });
+    if (!rep.sections.some(s => s.id) || rep.sections[0].blocks[0].rows[0][1] === 0) throw new Error('Tidak ada sekolah yang cocok dengan pilihan tersebut.');
+    const tgl = new Date().toISOString().slice(0, 10);
+    if (fmt === 'excel') { await loadXLSX(); XLSX.writeFile(rkExcelWb(rep), `DIKO-Rekap-Sekolah-${tgl}.xlsx`); }
+    else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rkWordHtml(rep)], { type: 'application/msword' }));
+      a.download = `DIKO-Rekap-Sekolah-${tgl}.doc`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }
+    toast('Rekap sekolah berhasil dibuat', 'ok');
+  }, { ok: '⬇ Unduh Rekap' });
 }
 
 async function openImport() {
