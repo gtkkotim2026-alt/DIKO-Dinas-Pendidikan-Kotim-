@@ -884,13 +884,13 @@ function printDoc(title, body, land = true) {
   const w = window.open('', '_blank');
   if (!w) return toast('Pop-up diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.', 'er');
   w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-@page{size:A4 ${land ? 'landscape' : 'portrait'};margin:12mm}*{box-sizing:border-box}
+@page{size:${land ? '330mm 215mm' : '215mm 330mm'};margin:10mm}*{box-sizing:border-box}
 body{font:12px/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0}
 h1{font-size:16px;margin:0 0 2px;text-align:center}h2{font-size:13px;margin:14px 0 4px}
 .sub{text-align:center;margin:0 0 10px;color:#333}
-table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #444;padding:4px 6px;vertical-align:top;text-align:left}
+table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #444;padding:4px 6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;word-break:break-word}
 th{background:#e9edf3}thead{display:table-header-group}tr{page-break-inside:avoid}
-.box{display:flex;gap:8px;margin:8px 0}.box div{flex:1;border:1px solid #444;padding:6px;text-align:center}.box b{display:block;font-size:18px}
+.box{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.box div{flex:1;border:1px solid #444;padding:6px;text-align:center}.box b{display:block;font-size:18px}
 .k{color:#b42318;font-weight:bold}.l{color:#b54708;font-weight:bold}.note,.mu{font-size:11px;color:#444}
 .blk{page-break-inside:avoid;margin-top:12px}.ttd{margin:26px 0 0 auto;width:260px;text-align:center;page-break-inside:avoid}
 </style></head><body>${body}</body></html>`);
@@ -982,7 +982,8 @@ function addSearchPrint(containerId, tableSelector) {
     const rows = [...document.querySelectorAll(tableSelector + ' tbody tr')].filter(tr => tr.style.display !== 'none');
     const win = window.open('', '_blank');
     const title = document.getElementById('ttl').textContent;
-    win.document.write(`<html><head><title>${title}</title><style>body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:5px}</style></head><body><h2>${title}</h2><table>${document.querySelector(tableSelector).innerHTML}</table></body></html>`);
+    const t0 = document.querySelector(tableSelector), nk = t0 && t0.rows[0] ? t0.rows[0].cells.length : 0;
+    win.document.write(`<html><head><title>${title}</title><meta charset="utf-8"><style>@page{size:${nk > 7 ? '330mm 215mm' : '215mm 330mm'};margin:10mm}body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:5px;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}thead{display:table-header-group}tr{page-break-inside:avoid}</style></head><body><h2>${title}</h2><table>${document.querySelector(tableSelector).innerHTML}</table></body></html>`);
     win.document.close();
     win.print();
   };
@@ -1461,13 +1462,13 @@ function cetakLaporanSK(jenis, list) {
     const title = document.getElementById('ttl').textContent;
     const win = window.open('', '_blank');
     win.document.write(`<html><head><title>Laporan ${title}</title>
-      <style>body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#f1f5f9}</style>
+      <meta charset="utf-8"><style>@page{size:330mm 215mm;margin:10mm}body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}th{background:#f1f5f9}thead{display:table-header-group}tr{page-break-inside:avoid}</style>
       </head><body><h2>${title}</h2><p>Dicetak: ${new Date().toLocaleDateString('id-ID')}</p>
       <table><thead><tr><th>No</th><th>Nama</th><th>Sekolah</th><th>Nomor SK</th><th>Tanggal SK</th><th>TMT</th></tr></thead><tbody>
-      ${filtered.map((r,i)=>`<tr><td>${i+1}</td><td>${r.nama||''}</td><td>${r.sekolah||''}</td><td>${r.no_sk||''}</td><td>${(r.tgl_sk||'').toString().slice(0,10)}</td><td>${(r.tmt||'').toString().slice(0,10)}</td></tr>`).join('')}
+      ${filtered.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nama||'')}</td><td>${esc(r.sekolah||'')}</td><td>${esc(r.no_sk||'')}</td><td>${(r.tgl_sk||'').toString().slice(0,10)}</td><td>${(r.tmt||'').toString().slice(0,10)}</td></tr>`).join('')}
       </tbody></table></body></html>`);
     win.document.close();
-    win.print();
+    setTimeout(() => win.print(), 300);
   }, { ok: 'Cetak' });
 }
 
@@ -1973,11 +1974,11 @@ function cetakTabel(buang) {
   const w = window.open('', '_blank');
   if (!w) return toast('Izinkan pop-up untuk mencetak', 'er');
   const judul = esc($('#ttl').textContent);
-  w.document.write(`<html><head><title>${judul}</title><style>body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h2>${judul}</h2>${t.outerHTML}</body></html>`);
+  const n = t.rows[0] ? t.rows[0].cells.length : 0, fs = n > 14 ? 8 : n > 10 ? 9 : n > 7 ? 10 : 12;
+  w.document.write(`<html><head><meta charset="utf-8"><title>${judul}</title><style>@page{size:${n > 7 ? '330mm 215mm' : '215mm 330mm'};margin:10mm}*{box-sizing:border-box}body{font-family:Arial;font-size:${fs}px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}th{background:#eef2f7}thead{display:table-header-group}tr{page-break-inside:avoid}</style></head><body><h2>${judul}</h2>${t.outerHTML}</body></html>`);
   w.document.close();
-  w.print();
+  setTimeout(() => w.print(), 300);
 }
-
 
 /* ---------- update manual data guru & pegawai ---------- */
 const UPD_IDS = ['pegawai', 'guru'];
@@ -2710,13 +2711,22 @@ function rkBuildReport(sek, guru, o) {
     add('Jabatan PTK menurut Jenjang', { head: ['Jabatan PTK'].concat(JL).concat(['Jumlah']), rows: rowsJ, total: 1 });
     add('Mata Pelajaran menurut Jenjang', { head: ['Mata Pelajaran'].concat(JL).concat(['Jumlah']), rows: rowsM, total: 1 });
     if (rowsPet.length) add('Penyeragaman Nama Mata Pelajaran (nama di Dapodik → nama baku rekap)', { head: ['Nama di Dapodik', 'Nama Baku di Rekap', 'Rumpun', 'Jumlah'], rows: rowsPet });
-    if (o.rinci) JL.forEach(j => { const rows = [];
-      sorted(S.filter(m => m.j === j)).forEach(m => { const a = C.filter(x => x.m === m && x.mps.length); const all = C.filter(x => x.m === m); if (!a.length) return;
-        const mm = new Map(); a.forEach(x => x.mps.forEach(mp => mm.set(mp.nama, (mm.get(mp.nama) || 0) + 1)));
-        [...mm.entries()].sort((p, q) => (p[0] === '(Belum diisi)') - (q[0] === '(Belum diisi)') || rOrd(mapelInfo[p[0]]) - rOrd(mapelInfo[q[0]]) || q[1] - p[1] || p[0].localeCompare(q[0], 'id')).forEach(([n, c], i) => { const b = a.filter(x => hasMp(x, n));
-          rows.push([i ? '' : m.nama, mapelInfo[n], n, c, ASN(b), b.length - ASN(b), JAM(b), i ? '' : all.length]); }); });
-      if (rows.length) add(`Mata Pelajaran yang Diajarkan dan Jumlah Guru per Sekolah – Jenjang ${j}`, { head: ['Nama Sekolah', 'Rumpun', 'Mata Pelajaran', 'Jumlah Guru', 'ASN', 'Non-ASN', 'Jam Mengajar/Minggu', 'Total PTK Sekolah'], rows }); });
-    sections.push({ id: 4, sheet: '4 Jabatan & Mapel', title: '4. Rekap PTK menurut Jabatan dan Mata Pelajaran', intro: `Cakupan: ${cakTxt}. Nama mata pelajaran mengikuti nama baku Dapodik; variasi penulisan disatukan dan dikelompokkan ke dalam rumpun. Guru yang mengampu lebih dari satu mapel dihitung pada tiap mapelnya, sehingga jumlah orang sebenarnya adalah ${NP.toLocaleString('id-ID')} PTK pengajar. *Mapel dari Jabatan = mapel tidak diisi di Dapodik dan diperkirakan dari Jabatan PTK (mis. Guru Kelas).`, blocks });
+    /* Rekap per sekolah: satu tabel per sekolah — Jabatan PTK x Mata Pelajaran menurut status kepegawaian */
+    if (o.rinci) {
+      const katSt = st => /^(pns|cpns)/i.test(st) ? 0 : /^pppk/i.test(st) ? 1 : /gty|pty/i.test(st) ? 2 : 3;   // 0 PNS · 1 PPPK · 2 GTY/PTY · 3 Honor (termasuk status lainnya/belum diisi)
+      const hit = a => { const c = [0, 0, 0, 0]; a.forEach(x => { c[katSt(x.st)]++; }); return c.concat([a.length]); };
+      const TIDAK = '–';
+      JL.forEach(j => sorted(S.filter(m => m.j === j)).forEach(m => {
+        const all = C.filter(x => x.m === m); if (!all.length) return;
+        const g = new Map();
+        all.forEach(x => (x.mps.length ? x.mps.map(p => p.nama) : [TIDAK]).forEach(n => { const k = x.jk4 + '||' + n; if (!g.has(k)) g.set(k, { jk: x.jk4, n, a: [] }); g.get(k).a.push(x); }));
+        const rows = [...g.values()].sort((p, q) => jabKeys.indexOf(p.jk) - jabKeys.indexOf(q.jk) || (p.n === TIDAK) - (q.n === TIDAK) || rOrd(mapelInfo[p.n]) - rOrd(mapelInfo[q.n]) || p.n.localeCompare(q.n, 'id'))
+          .map((r, i) => [i + 1, jabLabel[r.jk], r.n].concat(hit(r.a)));
+        rows.push(['', 'JUMLAH PTK', ''].concat(hit(all)));
+        add(`Rekap PTK ${m.nama} (NPSN ${m.npsn}) – ${m.j}${m.kec && !m.kec.startsWith('(') ? ', Kec. ' + m.kec : ''}`, { head: ['No', 'Jabatan PTK', 'Mata Pelajaran', 'PNS', 'PPPK', 'GTY/PTY', 'Honor', 'Jumlah'], cols: [5, 27, 31, 7.5, 7.5, 7.5, 7.5, 7], group: [['', 3], ['ASN', 2], ['', 3]], headX: ['No', 'Jabatan PTK', 'Mata Pelajaran', 'ASN - PNS', 'ASN - PPPK', 'GTY/PTY', 'Honor', 'Jumlah'], rows, total: 1 });
+      }));
+    }
+    sections.push({ id: 4, sheet: '4 Jabatan & Mapel', title: '4. Rekap PTK menurut Jabatan dan Mata Pelajaran', intro: `Cakupan: ${cakTxt}. Nama mata pelajaran mengikuti nama baku Dapodik; variasi penulisan disatukan dan dikelompokkan ke dalam rumpun. Guru yang mengampu lebih dari satu mapel dihitung pada tiap mapelnya, sehingga jumlah orang sebenarnya adalah ${NP.toLocaleString('id-ID')} PTK pengajar. *Mapel dari Jabatan = mapel tidak diisi di Dapodik dan diperkirakan dari Jabatan PTK (mis. Guru Kelas).${o.rinci ? ' Tabel per sekolah: kolom ASN dirinci PNS (PNS/CPNS) dan PPPK (termasuk paruh waktu); kolom Honor mencakup honor sekolah/daerah, honorer, serta status lainnya/belum diisi; baris JUMLAH PTK menghitung orang sebenarnya (guru dengan lebih dari satu mapel dihitung sekali).' : ''}`, blocks });
   }
   /* ===== 5. Per kecamatan ===== */
   const KL = [...new Set(S.map(m => m.kec))].sort((a, b) => (a.startsWith('(') - b.startsWith('(')) || a.localeCompare(b, 'id'));
@@ -2761,18 +2771,41 @@ function rkBuildReport(sek, guru, o) {
   return { title: 'REKAPITULASI DATA SEKOLAH DAN PENDIDIK / TENAGA KEPENDIDIKAN', sub: 'Dinas Pendidikan Kabupaten Kotawaringin Timur', source: `Sumber data: Dapodik (diimpor ke DIKO), ${perTxt}`, filt, date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), sections };
 }
 
-/* ----- keluaran Word (.doc, kertas A4 lanskap) ----- */
+/* ----- keluaran Word (.doc, kertas 21,5 x 33 cm lanskap, margin 1 cm) ----- */
 function rkWordHtml(rep) {
   const f = v => typeof v === 'number' ? v.toLocaleString('id-ID') : esc(v == null ? '' : v);
   const isNum = v => typeof v === 'number' || /^[\d.,]+%$|^[\d.,]+ : 1$/.test(String(v));
-  const tbl = b => `<p class="cap" align="left">${esc(b.caption)}</p><table width="100%" cellspacing="0" cellpadding="2" align="left"><thead><tr>${b.head.map(h => `<th align="center">${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r, i) => `<tr${b.total && i === b.rows.length - 1 ? ' class="tot"' : ''}>${r.map(v => `<td align="${isNum(v) ? 'right' : 'left'}"${b.total && i === b.rows.length - 1 ? ' style="font-weight:bold;background:#eef3fb"' : ''}>${f(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  // Lebar kolom dihitung dari isi (kata terpanjang pada judul & panjang isi sel) lalu dikunci (table-layout:fixed),
+  // sehingga tabel selalu muat di lebar halaman dan tidak terpotong di sisi kanan. Tabel dengan banyak kolom memakai huruf lebih kecil.
+  const colPct = b => {
+    if (b.cols) return b.cols;   // lebar kolom tetap (agar tabel per sekolah seragam)
+    const w = b.head.map((h, j) => {
+      const hw = Math.max(...String(h).split(/[\s\/]+/).map(x => x.length), 2);
+      let mx = 0; b.rows.forEach(r => { mx = Math.max(mx, String(r[j] == null ? '' : r[j]).length); });
+      const teks = b.rows.some(r => typeof r[j] === 'string' && /[A-Za-z]{3}/.test(r[j]));
+      return Math.max(hw, Math.min(mx, teks ? 34 : 9), 3);
+    });
+    const tot = w.reduce((a, c) => a + c, 0);
+    return w.map(x => Math.round(x / tot * 1000) / 10);
+  };
+  const tbl = b => {
+    const n = b.head.length, pct = colPct(b), sz = n > 15 ? 7 : n > 11 ? 8 : 9, st = `font-size:${sz}pt;word-wrap:break-word`;
+    const th = (j, ex = '') => `<th align="center" width="${pct[j]}%" ${ex} style="width:${pct[j]}%;${st}">${esc(b.head[j])}</th>`;
+    let hd;
+    if (b.group) {   // judul kolom dua tingkat (mis. ASN -> PNS | PPPK)
+      let c = 0, r1 = '', r2 = '';
+      b.group.forEach(([lab, span]) => { if (lab) { r1 += `<th align="center" colspan="${span}" style="${st}">${esc(lab)}</th>`; for (let i = 0; i < span; i++) r2 += th(c + i); } else for (let i = 0; i < span; i++) r1 += th(c + i, 'rowspan="2"'); c += span; });
+      hd = `<tr style="page-break-inside:avoid">${r1}</tr><tr style="page-break-inside:avoid">${r2}</tr>`;
+    } else hd = `<tr style="page-break-inside:avoid">${b.head.map((h, j) => th(j)).join('')}</tr>`;
+    return `<p class="cap" align="left">${esc(b.caption)}</p><table width="100%" cellspacing="0" cellpadding="2" style="table-layout:fixed;width:100%;border-collapse:collapse"><colgroup>${pct.map(p => `<col width="${p}%" style="width:${p}%">`).join('')}</colgroup><thead>${hd}</thead><tbody>${b.rows.map((r, i) => { const tot = b.total && i === b.rows.length - 1; return `<tr${tot ? ' class="tot"' : ''} style="page-break-inside:avoid">${r.map(v => `<td align="${isNum(v) ? 'right' : 'left'}" style="${st}${tot ? ';font-weight:bold;background:#eef3fb' : ''}">${f(v)}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
+  };
   const body = rep.sections.map(s => `<h2 align="left">${esc(s.title)}</h2>${s.intro ? `<p class="in" align="left">${esc(s.intro)}</p>` : ''}${s.blocks.map(b => b.text ? `<p class="cap" align="left">${esc(b.caption)}</p><ul>${b.text.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : tbl(b)).join('')}`).join('');
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Rekap Sekolah</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-<style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:1.5cm 1.5cm 1.5cm 1.5cm}div.Section1{page:Section1}
+<style>@page Section1{size:935.4pt 609.4pt;mso-page-orientation:landscape;margin:1cm 1cm 1cm 1cm}div.Section1{page:Section1}
 body{font-family:Calibri,Arial,sans-serif;font-size:10pt;color:#111}h1{font-size:15pt;text-align:center;margin:0}p.c{text-align:center;margin:2pt 0}
 h2{font-size:12.5pt;color:#1e3a8a;border-bottom:1.5pt solid #1e3a8a;padding-bottom:2pt;margin:16pt 0 6pt}.in{margin:2pt 0 6pt;color:#333}
-.cap{font-weight:bold;margin:10pt 0 3pt;font-size:10pt}table{border-collapse:collapse;width:100%;margin-bottom:6pt}th{background:#dbe7ff;border:.75pt solid #7f93b8;padding:3pt 4pt;font-size:9pt;text-align:center}
+.cap{font-weight:bold;margin:10pt 0 3pt;font-size:10pt}table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:6pt}tr{page-break-inside:avoid}th{background:#dbe7ff;border:.75pt solid #7f93b8;padding:3pt 4pt;font-size:9pt;text-align:center}
 td{border:.75pt solid #9aa7bd;padding:2.5pt 4pt;font-size:9pt;vertical-align:top}td.n{text-align:right}tr.tot td{font-weight:bold;background:#eef3fb}
 .meta td{border:0;padding:1pt 4pt;font-size:9.5pt}li{margin:2pt 0}</style></head><body><div class="Section1">
 <h1 align="center">${esc(rep.title)}</h1><p class="c" align="center" style="font-size:11pt"><b>${esc(rep.sub)}</b></p><p class="c" align="center" style="font-size:9.5pt">${esc(rep.source)}</p><p class="c" align="center" style="font-size:9.5pt">${rep.filt.map(esc).join(' &nbsp;|&nbsp; ')}</p><p class="c" align="center" style="font-size:9pt;color:#555">Dicetak pada ${esc(rep.date)} melalui DIKO</p>${body}</div></body></html>`;
@@ -2786,7 +2819,7 @@ function rkExcelWb(rep) {
     const w = [];
     const track = r => r.forEach((v, i) => { w[i] = Math.max(w[i] || 6, Math.min(48, String(v == null ? '' : v).length + 2)); });
     s.blocks.forEach(b => { aoa.push([b.caption]);
-      if (b.text) b.text.forEach(t => aoa.push(['• ' + t])); else { aoa.push(b.head); track(b.head); b.rows.forEach(r => { aoa.push(r); track(r); }); }
+      if (b.text) b.text.forEach(t => aoa.push(['• ' + t])); else { const hx = b.headX || b.head; aoa.push(hx); track(hx); b.rows.forEach(r => { aoa.push(r); track(r); }); }
       aoa.push([]); });
     const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map(x => ({ wch: x }));
     XLSX.utils.book_append_sheet(wb, ws, s.sheet.slice(0, 31));
@@ -3438,7 +3471,7 @@ function openPrint(title, body) {
   const w = window.open('', '_blank');
   w.document.write(`<!DOCTYPE html><html><head><title>${esc(title)}</title>
     <style>
-      @page { size: 215mm 330mm; margin: 20mm; }
+      @page { size: 215mm 330mm; margin: 10mm; }
       body{font:12pt/1.0 Arial,Helvetica,sans-serif;margin:0;color:#000}
       h2{text-align:center;margin:12px 0;font-size:13pt;text-transform:uppercase;letter-spacing:.2px}
       .right{text-align:right}
