@@ -2026,6 +2026,18 @@ async function pageUpdateData() {
   if ($('#updall')) $('#updall').onclick = () => run(ids);
 }
 
+/* ---------- kepala sekolah / Plt. pada data guru ---------- */
+// Kolom "Jabatan Kepala Sekolah" (nilai Ya/Tidak) dicari dari skema Data Guru berdasarkan label/kunci.
+function kepsekCol() {
+  const fl = (S.schema.guru && S.schema.guru.fields) || [];
+  const f = fl.find(x => !['jenis_ptk', 'jabatan_ptk', 'jabatan'].includes(x.k) && x.t !== 'ref' && (/kepala\s*sekolah|kepsek/i.test(x.l || '') || /kepsek|kepala/i.test(x.k)));
+  return f ? f.k : 'jabatan_kepsek';
+}
+// Sekolah dianggap punya kepala sekolah bila Jabatan/Jenis PTK-nya "Kepala Sekolah".
+const isKsPtk = g => /kepala\s*sekolah/i.test(String(g.jabatan_ptk || '') + ' ' + String(g.jenis_ptk || ''));
+// Tanpa kepala sekolah di Jabatan PTK: kolom Jabatan Kepala Sekolah bernilai "Ya" = Plt. Kepala Sekolah.
+const isKsPlt = g => /^(ya|y|true|1)$/i.test(String(g[kepsekCol()] == null ? '' : g[kepsekCol()]).trim());
+
 async function pageEntity(id) {
   const ent = S.schema[id]; $('#ttl').textContent = ent.title;
   $('#view').innerHTML = '<div class="card mu">Memuat…</div>';
@@ -2195,8 +2207,13 @@ async function onTblClick(e) {
     const npsn = b.dataset.npsn;
     const nama = refName(npsn);
     const gurus = (await api('list', { entity: 'guru' })).rows.filter(g => g.npsn_sekolah === npsn);
+    // Kepala sekolah di baris 1. Jika Jabatan PTK tidak ada yang Kepala Sekolah,
+    // guru dengan kolom Jabatan Kepala Sekolah = Ya dianggap Plt. Kepala Sekolah.
+    const adaKepsek = gurus.some(isKsPtk);
+    gurus.forEach(g => { g._peran = adaKepsek ? (isKsPtk(g) ? 'Kepala Sekolah' : '') : (isKsPlt(g) ? 'Plt. Kepala Sekolah' : ''); });
+    gurus.sort((a, b) => (b._peran ? 1 : 0) - (a._peran ? 1 : 0));   // sort stabil: urutan lain tetap
     const html = gurus.length ? `<div class="tw" style="max-height:400px"><table><thead><tr><th>Nama</th><th>NIP</th><th>Status</th><th>Mapel</th></tr></thead><tbody>
-      ${gurus.map(g => `<tr data-gid="${esc(g.id)}" tabindex="0" role="button" style="cursor:pointer" title="Klik untuk melihat profil"><td><a href="#" style="font-weight:600">${esc(g.nama)}</a></td><td>${esc(g.nip||'–')}</td><td>${esc(g.status||'–')}</td><td>${esc(g.mapel||'–')}</td></tr>`).join('')}
+      ${gurus.map(g => `<tr data-gid="${esc(g.id)}" tabindex="0" role="button" style="cursor:pointer" title="Klik untuk melihat profil"><td><a href="#" style="font-weight:600">${esc(g.nama)}</a>${g._peran ? ` <span class="badge ${g._peran === 'Kepala Sekolah' ? 'ok' : 'wr'}">${esc(g._peran)}</span>` : ''}</td><td>${esc(g.nip||'–')}</td><td>${esc(g.status||'–')}</td><td>${esc(g.mapel||'–')}</td></tr>`).join('')}
     </tbody></table></div><p class="mu">${gurus.length} guru · klik nama untuk melihat profil</p>` : '<div class="empty">Belum ada data guru di sekolah ini.</div>';
     const m = modal('Daftar Guru — ' + nama, html, async () => {}, { ok: 'Tutup', cancel: 'Batal' });
     const bukaProfil = e => {
@@ -2719,9 +2736,13 @@ function rkBuildReport(sek, guru, o) {
       JL.forEach(j => sorted(S.filter(m => m.j === j)).forEach(m => {
         const all = C.filter(x => x.m === m); if (!all.length) return;
         const g = new Map();
+        // Kepala sekolah di baris 1; bila Jabatan PTK tidak ada Kepala Sekolah, kolom Jabatan Kepala Sekolah = Ya berarti Plt.
+        const adaKs = all.some(x => isKsPtk(x.g));
+        const ksPri = x => isKsPtk(x.g) ? 0 : (!adaKs && isKsPlt(x.g)) ? 1 : 2;
         all.forEach(x => (x.mps.length ? x.mps.map(p => p.nama) : [TIDAK]).forEach(n => { const k = x.jk4 + '||' + n; if (!g.has(k)) g.set(k, { jk: x.jk4, n, a: [] }); g.get(k).a.push(x); }));
-        const rows = [...g.values()].sort((p, q) => jabKeys.indexOf(p.jk) - jabKeys.indexOf(q.jk) || (p.n === TIDAK) - (q.n === TIDAK) || rOrd(mapelInfo[p.n]) - rOrd(mapelInfo[q.n]) || p.n.localeCompare(q.n, 'id'))
-          .map((r, i) => [i + 1, jabLabel[r.jk], r.n].concat(hit(r.a)));
+        g.forEach(r => { r.ks = Math.min(...r.a.map(ksPri)); });
+        const rows = [...g.values()].sort((p, q) => (p.ks > 1) - (q.ks > 1) || p.ks - q.ks || jabKeys.indexOf(p.jk) - jabKeys.indexOf(q.jk) || (p.n === TIDAK) - (q.n === TIDAK) || rOrd(mapelInfo[p.n]) - rOrd(mapelInfo[q.n]) || p.n.localeCompare(q.n, 'id'))
+          .map((r, i) => [i + 1, (r.ks === 1 && !/^plt/i.test(jabLabel[r.jk]) ? 'Plt. ' : '') + jabLabel[r.jk], r.n].concat(hit(r.a)));
         rows.push(['', 'JUMLAH PTK', ''].concat(hit(all)));
         add(`Rekap PTK ${m.nama} (NPSN ${m.npsn}) – ${m.j}${m.kec && !m.kec.startsWith('(') ? ', Kec. ' + m.kec : ''}`, { head: ['No', 'Jabatan PTK', 'Mata Pelajaran', 'PNS', 'PPPK', 'GTY/PTY', 'Honor', 'Jumlah'], cols: [5, 27, 31, 7.5, 7.5, 7.5, 7.5, 7], group: [['', 3], ['ASN', 2], ['', 3]], headX: ['No', 'Jabatan PTK', 'Mata Pelajaran', 'ASN - PNS', 'ASN - PPPK', 'GTY/PTY', 'Honor', 'Jumlah'], rows, total: 1 });
       }));
