@@ -2530,6 +2530,55 @@ const rkJOrd = a => a.slice().sort((x, y) => { const i = RK_JORD.indexOf(x), j =
 const rkSum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
 const rkTop = (map, n = 1) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'id')).slice(0, n);
 
+
+/* ----- penamaan baku mata pelajaran & rumpun (mengacu pada nama mapel Dapodik / Kurikulum Merdeka) ----- */
+const RK_R = { agama: 'Pendidikan Agama dan Budi Pekerti', pkn: 'Pendidikan Pancasila dan Kewarganegaraan', bhs: 'Bahasa', mtk: 'Matematika', ipa: 'IPA / IPAS', ips: 'IPS', seni: 'Seni, Budaya, dan Prakarya', pjok: 'PJOK', inf: 'Informatika', mulok: 'Muatan Lokal', bk: 'Bimbingan dan Konseling', kls: 'Guru Kelas dan Guru PAUD', lain: 'Lainnya', kosong: '(Belum diisi)' };
+const RK_ROD = Object.values(RK_R);
+const rkCap = s => s.replace(/(^|\s)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+function rkMapel(raw) {
+  const s = rkS(raw).replace(/\s+/g, ' '); if (!s) return null;
+  const tl = /\s*tingkat lanjut$/i.test(s) ? ' Tingkat Lanjut' : '', b = s.toLowerCase().replace(/\s*tingkat lanjut$/, '');
+  const R = (n, r) => ({ nama: n + tl, rumpun: RK_R[r] });
+  if (/^guru kelas/.test(b)) return R('Guru Kelas SD/MI/SLB', 'kls');
+  if (/^guru paud/.test(b)) return R('Guru PAUD', 'kls');
+  if (/agama islam/.test(b)) return R('Pendidikan Agama Islam dan Budi Pekerti', 'agama');
+  if (/agama (kristen|protestan)/.test(b)) return R('Pendidikan Agama Kristen dan Budi Pekerti', 'agama');
+  if (/agama kat[h]?olik/.test(b)) return R('Pendidikan Agama Katolik dan Budi Pekerti', 'agama');
+  if (/agama hindu/.test(b)) return R('Pendidikan Agama Hindu dan Budi Pekerti', 'agama');
+  if (/agama bu?dd?ha/.test(b)) return R('Pendidikan Agama Buddha dan Budi Pekerti', 'agama');
+  if (/agama kong/.test(b)) return R('Pendidikan Agama Konghucu dan Budi Pekerti', 'agama');
+  if (/kepercayaan/.test(b)) return R('Pendidikan Kepercayaan terhadap Tuhan YME dan Budi Pekerti', 'agama');
+  if (/^pendidikan agama( dan budi pekerti)?$/.test(b)) return R('Pendidikan Agama (agama belum dirinci)', 'agama');
+  if (/pancasila|kewarganegaraan|^ppkn$/.test(b)) return R('Pendidikan Pancasila', 'pkn');
+  if (/jasmani|olahraga|^pjok$|penjas/.test(b)) return R('Pendidikan Jasmani, Olahraga, dan Kesehatan', 'pjok');
+  if (/^bahasa indonesia/.test(b)) return R('Bahasa Indonesia', 'bhs');
+  if (/^bahasa inggris/.test(b)) return R('Bahasa Inggris', 'bhs');
+  if (/^bahasa /.test(b)) return R(rkCap(b), 'bhs');
+  if (/^matematika/.test(b)) return R('Matematika', 'mtk');
+  if (/^ilmu pengetahuan alam dan sosial|^ipas$/.test(b)) return R('Ilmu Pengetahuan Alam dan Sosial (IPAS)', 'ipa');
+  if (/^ilmu pengetahuan alam|^ipa$/.test(b)) return R('Ilmu Pengetahuan Alam (IPA)', 'ipa');
+  if (/^ilmu pengetahuan sosial|^ips$/.test(b)) return R('Ilmu Pengetahuan Sosial (IPS)', 'ips');
+  if (/^(fisika|kimia|biologi)$/.test(b)) return R(rkCap(b), 'ipa');
+  if (/^(ekonomi|geografi|sosiologi|sejarah|sejarah indonesia|antropologi)$/.test(b)) return R(rkCap(b), 'ips');
+  if (/^seni,? budaya,? dan prakarya|^sbdp$/.test(b)) return R('Seni, Budaya dan Prakarya', 'seni');
+  if (/^seni,? (dan )?budaya$/.test(b)) return R('Seni dan Budaya', 'seni');
+  if (/^seni |^prakarya|^keterampilan/.test(b)) return R(s.replace(/\s*tingkat lanjut$/i, ''), 'seni');
+  if (/^informatika$|^tik$/.test(b)) return R('Informatika', 'inf');
+  if (/koding|kecerdasan artifisial/.test(b)) return R(s.replace(/\s*tingkat lanjut$/i, ''), 'inf');
+  if (/muatan lokal/.test(b)) return R(s.replace(/\s*tingkat lanjut$/i, ''), 'mulok');
+  if (/bimbingan|konseling|^bk$/.test(b)) return R('Bimbingan dan Konseling/Konselor (BP/BK)', 'bk');
+  return R(s.replace(/\s*tingkat lanjut$/i, ''), 'lain');
+}
+/* mapel kosong → perkiraan dari Jabatan PTK (mis. "Guru Kelas", "Guru Bahasa Inggris") */
+function rkMapelDariJabatan(jab) {
+  const j = rkS(jab).replace(/\s+/g, ' '); if (!/^guru /i.test(j)) return '';
+  const k = j.slice(5).toLowerCase();
+  const T = { kelas: 'Guru Kelas', paud: 'Guru PAUD', 'agama islam': 'Pendidikan Agama Islam', 'agama kristen': 'Pendidikan Agama Kristen', 'agama katolik': 'Pendidikan Agama Katolik', 'agama hindu': 'Pendidikan Agama Hindu', 'agama budha': 'Pendidikan Agama Buddha', 'agama buddha': 'Pendidikan Agama Buddha', penjasorkes: 'Pendidikan Jasmani Olahraga', ppkn: 'Pendidikan Pancasila', tik: 'Informatika', 'bimbingan konseling': 'Bimbingan dan Konseling', 'prakarya dan kewirausahaan': 'Prakarya', 'seni budaya': 'Seni dan Budaya' };
+  if (T[k]) return T[k];
+  return /^(bahasa|matematika|ipa$|ips$|fisika|kimia|biologi|geografi|sosiologi|sejarah|ekonomi)/.test(k) ? j.slice(5) : '';
+}
+const rkJabBlank = '(Belum diisi)';
+
 /* ----- hitung seluruh rekap menjadi model (sections → blocks) ----- */
 function rkBuildReport(sek, guru, o) {
   const jj = s => rkS(s.jenjang) || '(Belum diisi)';
@@ -2546,7 +2595,13 @@ function rkBuildReport(sek, guru, o) {
     const jenis = rkS(g.jenis_ptk) || 'Belum diisi';
     m.ptk++;
     if (jenis === 'Guru') { m.gur++; if (rkAsn(g.status)) m.gasn++; } else if (jenis === 'Kepala Sekolah') m.kep++; else if (jenis === 'Tenaga Kependidikan') m.tdk++; else m.lain++;
-    P.push({ g, m, jenis, st: rkS(g.status) || 'Belum diisi', jk: /^l/i.test(rkS(g.jenis_kelamin)) ? 'L' : /^p/i.test(rkS(g.jenis_kelamin)) ? 'P' : '', jab: rkS(g.jabatan_ptk), mapel: rkS(g.mapel) });
+    const jabR = rkS(g.jabatan_ptk), jab = /^(tidak diisi|-)?$/i.test(jabR) ? '' : jabR;
+    let mps = [], infer = false, rawM = rkS(g.mapel);
+    const seen = new Set();
+    rawM.split(/[;\n|]+/).forEach(v => { const r = rkMapel(v); if (r && !seen.has(r.nama)) { seen.add(r.nama); mps.push(Object.assign({ raw: rkS(v).replace(/\s+/g, ' ') }, r)); } });
+    if (!mps.length) { const r = rkMapel(rkMapelDariJabatan(jab)); if (r) { mps = [Object.assign({ raw: '' }, r)]; infer = true; } }
+    if (!mps.length && jenis === 'Guru') mps = [{ raw: '', nama: '(Belum diisi)', rumpun: RK_R.kosong }];
+    P.push({ g, m, jenis, st: rkS(g.status) || 'Belum diisi', jk: /^l/i.test(rkS(g.jenis_kelamin)) ? 'L' : /^p/i.test(rkS(g.jenis_kelamin)) ? 'P' : '', jab, mapel: rawM, mps, infer, jam: rkN(g.jam_mengajar) });
   });
   const C = P.filter(x => o.cak === 'guru' ? x.jenis === 'Guru' : o.cak === 'guru_kepsek' ? (x.jenis === 'Guru' || x.jenis === 'Kepala Sekolah') : true);
   const cakTxt = { semua: 'Semua PTK (guru, kepala sekolah, tenaga kependidikan)', guru_kepsek: 'Guru dan Kepala Sekolah', guru: 'Guru saja' }[o.cak];
@@ -2618,28 +2673,50 @@ function rkBuildReport(sek, guru, o) {
   }
   /* ===== 4. Jabatan PTK + mapel ===== */
   const jabMap = new Map(), jabLabel = {};
-  const jabOf = x => { const k = rkKey(x.jab) || '(belum diisi)'; const lb = rkS(x.jab).replace(/\s+/g, ' ') || '(Belum diisi)'; if (!jabLabel[k] || (/^[a-z]/.test(jabLabel[k]) && /^[A-Z]/.test(lb))) jabLabel[k] = lb; return k; };
+  const jabOf = x => { const k = rkKey(x.jab) || '(belum diisi)'; const lb = rkS(x.jab).replace(/\s+/g, ' ') || rkJabBlank; if (!jabLabel[k] || (/^[a-z]/.test(jabLabel[k]) && /^[A-Z]/.test(lb))) jabLabel[k] = lb; return k; };
   C.forEach(x => { x.jk4 = jabOf(x); jabMap.set(x.jk4, (jabMap.get(x.jk4) || 0) + 1); });
-  const jabKeys = [...jabMap.keys()].sort((a, b) => jabMap.get(b) - jabMap.get(a) || jabLabel[a].localeCompare(jabLabel[b], 'id'));
-  const mapelLabel = {}, mapelCnt = new Map();
-  C.forEach(x => { x.mps = [...new Set(x.mapel.split(/[;,\n|]+/).map(v => v.replace(/\s+/g, ' ').trim()).filter(Boolean).map(v => { const k = v.toLowerCase(); if (!mapelLabel[k] || (/^[a-z]/.test(mapelLabel[k]) && /^[A-Z]/.test(v))) mapelLabel[k] = v; return k; }))]; if (!x.mps.length) { mapelLabel['(belum diisi)'] = '(Belum diisi)'; x.mps = ['(belum diisi)']; } x.mps.forEach(k => mapelCnt.set(k, (mapelCnt.get(k) || 0) + 1)); });
-  const mapelKeys = [...mapelCnt.keys()].sort((a, b) => mapelCnt.get(b) - mapelCnt.get(a) || mapelLabel[a].localeCompare(mapelLabel[b], 'id'));
+  const jabKeys = [...jabMap.keys()].sort((a, b) => (a === '(belum diisi)') - (b === '(belum diisi)') || jabMap.get(b) - jabMap.get(a) || jabLabel[a].localeCompare(jabLabel[b], 'id'));
+  const mapelCnt = new Map(), mapelInfo = {};
+  C.forEach(x => x.mps.forEach(m => { mapelCnt.set(m.nama, (mapelCnt.get(m.nama) || 0) + 1); mapelInfo[m.nama] = m.rumpun; }));
+  const rOrd = r => { const i = RK_ROD.indexOf(r); return i < 0 ? 98 : i; };
+  const mapelKeys = [...mapelCnt.keys()].sort((a, b) => (a === '(Belum diisi)') - (b === '(Belum diisi)') || rOrd(mapelInfo[a]) - rOrd(mapelInfo[b]) || mapelCnt.get(b) - mapelCnt.get(a) || a.localeCompare(b, 'id'));
+  const pengajar = C.filter(x => x.mps.length);
   if (o.sec.includes(4)) {
-    const NC = C.length;
-    const cnt3 = a => [a.length, a.filter(x => rkAsn(x.st)).length, a.filter(x => !rkAsn(x.st)).length];
-    const rowsA = jabKeys.map((k, i) => { const a = C.filter(x => x.jk4 === k); return [i + 1, jabLabel[k], a.filter(x => x.jk === 'L').length, a.filter(x => x.jk === 'P').length].concat(cnt3(a)).concat([rkPct(a.length, NC)]); });
-    rowsA.push(['', 'JUMLAH', C.filter(x => x.jk === 'L').length, C.filter(x => x.jk === 'P').length].concat(cnt3(C)).concat([NC ? '100%' : '–']));
-    const rowsB = []; jabKeys.forEach(k => { const a = C.filter(x => x.jk4 === k); const mm = new Map(); a.forEach(x => x.mps.forEach(m => mm.set(m, (mm.get(m) || 0) + 1)));
-      [...mm.entries()].sort((p, q) => q[1] - p[1] || mapelLabel[p[0]].localeCompare(mapelLabel[q[0]], 'id')).forEach(([m, n]) => { const b = a.filter(x => x.mps.includes(m)); rowsB.push([jabLabel[k], mapelLabel[m], n, b.filter(x => rkAsn(x.st)).length, b.filter(x => !rkAsn(x.st)).length]); }); });
-    const rowsC = mapelKeys.map((k, i) => { const a = C.filter(x => x.mps.includes(k)); return [i + 1, mapelLabel[k], a.length, a.filter(x => rkAsn(x.st)).length, a.filter(x => !rkAsn(x.st)).length, a.filter(x => x.jk === 'L').length, a.filter(x => x.jk === 'P').length]; });
-    const matJ = (keys, lab, fn) => { const rows = keys.map(k => { const a = C.filter(x => fn(x, k)); return [lab[k]].concat(JL.map(j => a.filter(x => x.m.j === j).length)).concat([a.length]); });
-      rows.push(['JUMLAH PTK'].concat(JL.map(j => C.filter(x => x.m.j === j).length)).concat([NC])); return rows; };
-    sections.push({ id: 4, sheet: '4 Jabatan & Mapel', title: '4. Rekap PTK menurut Jabatan dan Mata Pelajaran', intro: `Cakupan: ${cakTxt}. Guru yang mengampu lebih dari satu mata pelajaran dihitung pada setiap mata pelajarannya; jumlah PTK berbeda tercatat ${NC.toLocaleString('id-ID')} orang.`, blocks: [
-      { caption: 'Tabel 4.1 Jumlah PTK menurut Jabatan PTK', head: ['No', 'Jabatan PTK', 'Laki-laki', 'Perempuan', 'Jumlah', 'ASN', 'Non-ASN', '%'], rows: rowsA, total: 1 },
-      { caption: 'Tabel 4.2 Jumlah PTK menurut Jabatan PTK dan Mata Pelajaran yang Diajarkan', head: ['Jabatan PTK', 'Mata Pelajaran', 'Jumlah', 'ASN', 'Non-ASN'], rows: rowsB },
-      { caption: 'Tabel 4.3 Jumlah Guru menurut Mata Pelajaran yang Diajarkan', head: ['No', 'Mata Pelajaran', 'Jumlah', 'ASN', 'Non-ASN', 'Laki-laki', 'Perempuan'], rows: rowsC },
-      { caption: 'Tabel 4.4 Jabatan PTK menurut Jenjang', head: ['Jabatan PTK'].concat(JL).concat(['Jumlah']), rows: matJ(jabKeys, jabLabel, (x, k) => x.jk4 === k), total: 1 },
-      { caption: 'Tabel 4.5 Mata Pelajaran menurut Jenjang', head: ['Mata Pelajaran'].concat(JL).concat(['Jumlah']), rows: matJ(mapelKeys, mapelLabel, (x, k) => x.mps.includes(k)), total: 0 }] });
+    const NC = C.length, NP = pengajar.length;
+    const ASN = a => a.filter(x => rkAsn(x.st)).length, JK = (a, k) => a.filter(x => x.jk === k).length, JAM = a => rkSum(a, x => x.jam);
+    const hasMp = (x, n) => x.mps.some(m => m.nama === n);
+    const rowsA = jabKeys.map((k, i) => { const a = C.filter(x => x.jk4 === k); return [i + 1, jabLabel[k], JK(a, 'L'), JK(a, 'P'), a.length, ASN(a), a.length - ASN(a), rkPct(a.length, NC)]; });
+    rowsA.push(['', 'JUMLAH', JK(C, 'L'), JK(C, 'P'), NC, ASN(C), NC - ASN(C), NC ? '100%' : '–']);
+    const rowsB = [];
+    jabKeys.forEach(k => { const a = C.filter(x => x.jk4 === k); const mm = new Map();
+      a.forEach(x => (x.mps.length ? x.mps.map(m => m.nama) : ['(Tidak mengajar / tugas non-mengajar)']).forEach(n => mm.set(n, (mm.get(n) || 0) + 1)));
+      [...mm.entries()].sort((p, q) => q[1] - p[1] || p[0].localeCompare(q[0], 'id')).forEach(([n, c]) => { const b = a.filter(x => x.mps.length ? hasMp(x, n) : n.startsWith('(Tidak')); rowsB.push([jabLabel[k], n, c, ASN(b), b.length - ASN(b), JAM(b)]); }); });
+    const rumpunL = [...new Set(mapelKeys.map(n => mapelInfo[n]))].sort((a, b) => rOrd(a) - rOrd(b));
+    const rowsR = rumpunL.map((r, i) => { const a = pengajar.filter(x => x.mps.some(m => m.rumpun === r)); return [i + 1, r, mapelKeys.filter(n => mapelInfo[n] === r).length, a.length, ASN(a), a.length - ASN(a), JAM(a), rkPct(a.length, NP)]; });
+    rowsR.push(['', 'JUMLAH PTK PENGAJAR', mapelKeys.length, NP, ASN(pengajar), NP - ASN(pengajar), JAM(pengajar), NP ? '100%' : '–']);
+    const rowsC = mapelKeys.map((n, i) => { const a = pengajar.filter(x => hasMp(x, n)); const inf = a.filter(x => x.infer).length;
+      return [i + 1, mapelInfo[n], n, a.length, ASN(a), a.length - ASN(a), JK(a, 'L'), JK(a, 'P'), JAM(a), inf || '']; });
+    const matJ = (keys, lab, fn, rowLead) => { const rows = keys.map(k => { const a = C.filter(x => fn(x, k)); return [lab(k)].concat(JL.map(j => a.filter(x => x.m.j === j).length)).concat([a.length]); }); return rows; };
+    const rowsJ = matJ(jabKeys, k => jabLabel[k], (x, k) => x.jk4 === k); rowsJ.push(['JUMLAH PTK'].concat(JL.map(j => C.filter(x => x.m.j === j).length)).concat([NC]));
+    const rowsM = matJ(mapelKeys, n => n, (x, n) => hasMp(x, n)); rowsM.push(['JUMLAH PTK PENGAJAR'].concat(JL.map(j => pengajar.filter(x => x.m.j === j).length)).concat([NP]));
+    const pet = new Map(); pengajar.forEach(x => x.mps.forEach(m => { if (m.raw && m.raw !== m.nama) { const k = m.raw + '||' + m.nama; pet.set(k, (pet.get(k) || 0) + 1); } }));
+    const rowsPet = [...pet.entries()].map(([k, c]) => { const [raw, nama] = k.split('||'); return [raw, nama, mapelInfo[nama], c]; }).sort((a, b) => b[3] - a[3]);
+    const blocks = [];
+    const add = (cap, b) => blocks.push(Object.assign({ caption: `Tabel 4.${blocks.length + 1} ${cap}` }, b));
+    add('Jumlah PTK menurut Jabatan PTK', { head: ['No', 'Jabatan PTK', 'Laki-laki', 'Perempuan', 'Jumlah', 'ASN', 'Non-ASN', '%'], rows: rowsA, total: 1 });
+    add('Jumlah PTK menurut Jabatan PTK dan Mata Pelajaran yang Diajarkan', { head: ['Jabatan PTK', 'Mata Pelajaran', 'Jumlah', 'ASN', 'Non-ASN', 'Jam Mengajar/Minggu'], rows: rowsB });
+    add('Jumlah Guru menurut Rumpun Mata Pelajaran', { head: ['No', 'Rumpun Mata Pelajaran', 'Jumlah Mapel', 'Jumlah PTK Pengajar', 'ASN', 'Non-ASN', 'Jam Mengajar/Minggu', '%'], rows: rowsR, total: 1 });
+    add('Jumlah Guru menurut Mata Pelajaran yang Diajarkan', { head: ['No', 'Rumpun', 'Mata Pelajaran', 'Jumlah Guru', 'ASN', 'Non-ASN', 'Laki-laki', 'Perempuan', 'Jam Mengajar/Minggu', 'Mapel dari Jabatan*'], rows: rowsC });
+    add('Jabatan PTK menurut Jenjang', { head: ['Jabatan PTK'].concat(JL).concat(['Jumlah']), rows: rowsJ, total: 1 });
+    add('Mata Pelajaran menurut Jenjang', { head: ['Mata Pelajaran'].concat(JL).concat(['Jumlah']), rows: rowsM, total: 1 });
+    if (rowsPet.length) add('Penyeragaman Nama Mata Pelajaran (nama di Dapodik → nama baku rekap)', { head: ['Nama di Dapodik', 'Nama Baku di Rekap', 'Rumpun', 'Jumlah'], rows: rowsPet });
+    if (o.rinci) JL.forEach(j => { const rows = [];
+      sorted(S.filter(m => m.j === j)).forEach(m => { const a = C.filter(x => x.m === m && x.mps.length); const all = C.filter(x => x.m === m); if (!a.length) return;
+        const mm = new Map(); a.forEach(x => x.mps.forEach(mp => mm.set(mp.nama, (mm.get(mp.nama) || 0) + 1)));
+        [...mm.entries()].sort((p, q) => (p[0] === '(Belum diisi)') - (q[0] === '(Belum diisi)') || rOrd(mapelInfo[p[0]]) - rOrd(mapelInfo[q[0]]) || q[1] - p[1] || p[0].localeCompare(q[0], 'id')).forEach(([n, c], i) => { const b = a.filter(x => hasMp(x, n));
+          rows.push([i ? '' : m.nama, mapelInfo[n], n, c, ASN(b), b.length - ASN(b), JAM(b), i ? '' : all.length]); }); });
+      if (rows.length) add(`Mata Pelajaran yang Diajarkan dan Jumlah Guru per Sekolah – Jenjang ${j}`, { head: ['Nama Sekolah', 'Rumpun', 'Mata Pelajaran', 'Jumlah Guru', 'ASN', 'Non-ASN', 'Jam Mengajar/Minggu', 'Total PTK Sekolah'], rows }); });
+    sections.push({ id: 4, sheet: '4 Jabatan & Mapel', title: '4. Rekap PTK menurut Jabatan dan Mata Pelajaran', intro: `Cakupan: ${cakTxt}. Nama mata pelajaran mengikuti nama baku Dapodik; variasi penulisan disatukan dan dikelompokkan ke dalam rumpun. Guru yang mengampu lebih dari satu mapel dihitung pada tiap mapelnya, sehingga jumlah orang sebenarnya adalah ${NP.toLocaleString('id-ID')} PTK pengajar. *Mapel dari Jabatan = mapel tidak diisi di Dapodik dan diperkirakan dari Jabatan PTK (mis. Guru Kelas).`, blocks });
   }
   /* ===== 5. Per kecamatan ===== */
   const KL = [...new Set(S.map(m => m.kec))].sort((a, b) => (a.startsWith('(') - b.startsWith('(')) || a.localeCompare(b, 'id'));
@@ -2664,14 +2741,14 @@ function rkBuildReport(sek, guru, o) {
   const stReal = new Map([...stCnt].filter(e => e[0] !== 'Belum diisi'));
   if (C.length && stReal.size) { const ts = rkTop(stReal)[0]; const asn = C.filter(x => rkAsn(x.st)).length;
     insight.push(`Dari ${C.length.toLocaleString('id-ID')} PTK (${cakTxt.split(' (')[0]}), ${asn.toLocaleString('id-ID')} orang (${rkPct(asn, C.length)}) berstatus ASN dan ${(C.length - asn).toLocaleString('id-ID')} orang (${rkPct(C.length - asn, C.length)}) Non-ASN. Status kepegawaian terbanyak: ${ts[0]} (${ts[1].toLocaleString('id-ID')} orang).`); }
-  const tj = jabKeys.filter(k => jabLabel[k] !== '(Belum diisi)')[0]; if (tj) insight.push(`Jabatan PTK terbanyak: ${jabLabel[tj]} (${jabMap.get(tj).toLocaleString('id-ID')} orang).`);
-  const tm = mapelKeys.filter(k => mapelLabel[k] !== '(Belum diisi)')[0]; if (tm) insight.push(`Mata pelajaran dengan guru terbanyak: ${mapelLabel[tm]} (${mapelCnt.get(tm).toLocaleString('id-ID')} guru).`);
+  const tj = jabKeys.filter(k => jabLabel[k] !== rkJabBlank)[0]; if (tj) insight.push(`Jabatan PTK terbanyak: ${jabLabel[tj]} (${jabMap.get(tj).toLocaleString('id-ID')} orang).`);
+  const tm = [...mapelCnt.entries()].filter(e => e[0] !== '(Belum diisi)').sort((a, b) => b[1] - a[1])[0]; if (tm) insight.push(`Mata pelajaran dengan guru terbanyak: ${tm[0]} (${tm[1].toLocaleString('id-ID')} guru).`);
   const notes = [];
   const q1 = S.filter(m => m.kec === '(Belum diisi)').length, q2 = T.bl, q3 = S.filter(m => !m.siswa).length, q4 = S.filter(m => !m.ptk).length;
-  const q5 = P.filter(x => x.st === 'Belum diisi').length, q6 = P.filter(x => x.jenis === 'Guru' && !x.mapel).length, q7 = P.filter(x => !x.jab).length;
+  const q5 = P.filter(x => x.st === 'Belum diisi').length, q6 = P.filter(x => x.jenis === 'Guru' && !x.mapel).length, q6i = P.filter(x => x.jenis === 'Guru' && !x.mapel && x.infer).length, q7 = P.filter(x => !x.jab).length;
   if (q1) notes.push(`${q1} sekolah belum memiliki data kecamatan.`); if (q2) notes.push(`${q2} sekolah belum diisi status negeri/swasta.`);
   if (q3) notes.push(`${q3} sekolah belum memiliki jumlah siswa (rasio siswa : guru dapat tidak akurat).`); if (q4) notes.push(`${q4} sekolah belum memiliki data PTK yang terimpor dari Dapodik.`);
-  if (q5) notes.push(`${q5} PTK belum diisi status kepegawaian.`); if (q6) notes.push(`${q6} guru belum diisi mata pelajaran yang diajarkan.`); if (q7) notes.push(`${q7} PTK belum diisi jabatan PTK.`);
+  if (q5) notes.push(`${q5} PTK belum diisi status kepegawaian.`); if (q6) notes.push(`${q6} guru belum diisi mata pelajaran yang diajarkan; ${q6i} di antaranya diperkirakan dari Jabatan PTK (mis. Guru Kelas), ${q6 - q6i} tetap tercatat "Belum diisi".`); if (q7) notes.push(`${q7} PTK belum diisi jabatan PTK.`);
   if (nonInduk) notes.push(`${nonInduk} PTK berstatus tugas Non Induk tidak dihitung agar tidak terjadi hitungan ganda.`);
   if (!notes.length) notes.push('Tidak ditemukan data penting yang kosong pada cakupan rekap ini.');
   const figs = [['Jumlah sekolah', T.n], ['Sekolah negeri', T.neg], ['Sekolah swasta', T.sw], ['Jumlah jenjang', JL.length], ['Jumlah kecamatan', KL.filter(k => !k.startsWith('(')).length], ['Jumlah siswa', T.siswa], ['Jumlah PTK', T.ptk], ['Guru', T.gur], ['Kepala sekolah', T.kep], ['Tenaga kependidikan', T.tdk], ['Guru ASN', T.gasn], ['Guru Non-ASN', T.gur - T.gasn], ['Rasio siswa : guru', rkRasio(T.siswa, T.gur)]];
@@ -2736,7 +2813,7 @@ async function openRekapSekolah() {
     <div><label>Status Sekolah</label><select id="rk_st"><option value="">Negeri &amp; Swasta</option><option>Negeri</option><option>Swasta</option></select></div>
     <div><label>Kecamatan</label><select id="rk_kc"><option value="">Semua kecamatan</option>${KC.map(k => `<option>${esc(k)}</option>`).join('')}</select></div>
     <div class="full"><label>Cakupan PTK (untuk bagian 3 dan 4)</label><select id="rk_cak"><option value="semua">Semua PTK (guru, kepala sekolah, tenaga kependidikan)</option><option value="guru_kepsek">Guru dan Kepala Sekolah</option><option value="guru">Guru saja</option></select></div>
-    <div class="full">${chk('rk_ni', 'Jangan hitung PTK berstatus tugas Non Induk', 'Mencegah hitungan ganda untuk PTK yang tercatat di lebih dari satu sekolah.')}${chk('rk_rinci', 'Sertakan daftar rinci per sekolah', 'Daftar sekolah per jenjang dan per kecamatan serta status kepegawaian per sekolah (dokumen menjadi lebih panjang).')}</div>
+    <div class="full">${chk('rk_ni', 'Jangan hitung PTK berstatus tugas Non Induk', 'Mencegah hitungan ganda untuk PTK yang tercatat di lebih dari satu sekolah.')}${chk('rk_rinci', 'Sertakan daftar rinci per sekolah', 'Daftar sekolah per jenjang dan per kecamatan, status kepegawaian per sekolah, serta mata pelajaran dan jumlah guru per sekolah (dokumen menjadi lebih panjang).')}</div>
     <div class="full"><label>Format file</label><div style="display:flex;gap:22px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600"><input type="radio" name="rk_fmt" value="word" checked style="width:auto"> Word (.doc)</label><label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600"><input type="radio" name="rk_fmt" value="excel" style="width:auto"> Excel (.xlsx)</label></div></div>
   </div>`;
   modal('Rekap Sekolah', body, async m => {
