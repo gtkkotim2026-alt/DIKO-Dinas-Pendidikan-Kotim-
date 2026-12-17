@@ -10,7 +10,7 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&a
 
 const ROLE = { superadmin: 'Super Admin', admin_dinas: 'Admin Dinas', pimpinan: 'Pimpinan', guru: 'Guru', sekolah: 'Sekolah', admin_pembinaan: 'Admin Pembinaan', admin_mediasi: 'Admin Mediasi', admin_mutasi: 'Admin Mutasi' };
 const RO = () => !!S.user && S.user.role === 'pimpinan';   // Pimpinan: hanya lihat
-const READ_OK = new Set(['bootstrap','login','logout','changePassword','requestOtp','resetPassword','list','listSK','refs','analisis','userStats','listPeriode','listPengawas','listWilayah','listRiwayatGuru','getPenandatangan','mutasiBerkasList','mutasiBerkasFile','pdList','pdFile','mdList','mdFile','mdDetail','mdFotoFile','cari']);
+const READ_OK = new Set(['bootstrap','login','logout','changePassword','requestOtp','resetPassword','list','listSK','refs','analisis','userStats','listPeriode','listPengawas','listWilayah','profilSekolah','listRiwayatGuru','getPenandatangan','mutasiBerkasList','mutasiBerkasFile','pdList','pdFile','mdList','mdFile','mdDetail','mdFotoFile','cari']);
 const isAdm = () => !!S.user && ['superadmin', 'admin_dinas'].includes(S.user.role);
 const COL = { TK: '#f79009', SD: '#1b5fc4', SMP: '#12805c' };
 const MENU = [
@@ -3241,9 +3241,11 @@ async function pageSinkronDapodik() {
 
 
 /* ---------- Modul Sekolah ---------- */
+let PSK_REQ = 0;
+const PSK_ASN = ['PNS', 'CPNS', 'PPPK', 'PPPK Paruh Waktu'];
 async function pagePortalSekolah() {
   $('#ttl').textContent = 'Modul Sekolah';
-  const u = S.user, has = id => (u.menus || []).includes(id);
+  const u = S.user, isSk = u.role === 'sekolah', has = id => (u.menus || []).includes(id);
   const items = [
     ['sekolah', 'Data Sekolah', '🏫', 'Profil dan data satuan pendidikan'],
     ['guru', 'Data Guru', '👨‍🏫', 'Guru dan tenaga kependidikan'],
@@ -3252,17 +3254,114 @@ async function pagePortalSekolah() {
     ['lokasi', 'Lokasi Sekolah', '📍', 'Titik koordinat sekolah'],
     ['dashboard', 'Dashboard', '📊', 'Rekap pendidikan negeri']
   ].filter(x => has(x[0]));
-  $('#view').innerHTML = `<div style="max-width:560px;margin:0 auto">
-    <div class="card" style="text-align:center;padding:24px 16px">
-      <div style="font-size:40px">🏫</div>
-      <h2 style="margin:8px 0 4px">${esc(u.sekolah_nama || 'Modul Sekolah')}</h2>
-      <div class="mu">${u.npsn ? 'NPSN ' + esc(u.npsn) : 'Ringkasan layanan untuk akun sekolah'}</div>
-    </div>
-    <h3>Layanan Sekolah</h3>
-    <div class="card" style="padding:0;overflow:hidden">
+  const layanan = isSk ? `<h3 style="margin-top:18px">Layanan Sekolah</h3><div class="card" style="padding:0;overflow:hidden">
       ${items.map((x, i) => `<a href="#/${x[0]}" style="display:flex;align-items:center;padding:16px;text-decoration:none;color:inherit;${i ? 'border-top:1px solid #eee' : ''}">
-        <span style="font-size:24px;margin-right:12px">${x[2]}</span><div><b>${esc(x[1])}</b><div class="mu" style="font-size:12px">${esc(x[3])}</div></div></a>`).join('')}
-    </div></div>`;
+        <span style="font-size:24px;margin-right:12px">${x[2]}</span><div><b>${esc(x[1])}</b><div class="mu" style="font-size:12px">${esc(x[3])}</div></div></a>`).join('')}</div>` : '';
+  const refs = (S.refs || []).slice().sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+  const kecs = [...new Set(refs.map(r => r.kecamatan).filter(Boolean))].sort();
+  const jjs = [...new Set(refs.map(r => r.jenjang).filter(Boolean))].sort();
+  let npsn = isSk ? (u.npsn || '') : '';
+  if (!isSk) { try { npsn = sessionStorage.getItem('psk') || ''; } catch (e) {} if (!refs.some(r => r.npsn === npsn)) npsn = ''; }
+  $('#view').innerHTML = `${isSk ? '' : `<div class="card"><h3>Pilih Sekolah</h3>
+    <div class="fg">
+      <div><label>Jenjang</label><select id="ps_j"><option value="">Semua jenjang</option>${jjs.map(j => `<option>${esc(j)}</option>`).join('')}</select></div>
+      <div><label>Kecamatan</label><select id="ps_k"><option value="">Semua kecamatan</option>${kecs.map(k => `<option>${esc(k)}</option>`).join('')}</select></div>
+      <div class="full"><label>Cari nama sekolah / NPSN</label><input id="ps_q" type="search" placeholder="Ketik untuk menyaring daftar di bawah…" autocomplete="off"></div>
+      <div class="full"><label>Sekolah <i>*</i></label><select id="ps_s"></select></div>
+    </div></div>`}
+    <div id="psv">${npsn ? '<div class="card mu">Memuat…</div>' : '<div class="card"><div class="empty">Pilih sekolah pada kotak di atas untuk menampilkan seluruh informasinya.</div></div>'}</div>${layanan}`;
+  const muat = async n => {
+    const my = ++PSK_REQ;
+    if (!n) { $('#psv').innerHTML = '<div class="card"><div class="empty">Pilih sekolah pada kotak di atas untuk menampilkan seluruh informasinya.</div></div>'; return; }
+    $('#psv').innerHTML = '<div class="card mu">Memuat data sekolah…</div>';
+    try { const r = await api('profilSekolah', { npsn: n }); if (my === PSK_REQ) paintSekolah(r); }
+    catch (e) { if (my === PSK_REQ) $('#psv').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  };
+  if (!isSk) {
+    const isi = () => {
+      const q = $('#ps_q').value.trim().toLowerCase(), j = $('#ps_j').value, k = $('#ps_k').value, cur = $('#ps_s').value || npsn;
+      const list = refs.filter(r => (!j || r.jenjang === j) && (!k || r.kecamatan === k) && (!q || (r.nama + ' ' + r.npsn).toLowerCase().includes(q)));
+      $('#ps_s').innerHTML = `<option value="">— pilih sekolah (${list.length} sekolah) —</option>` + list.map(r =>
+        `<option value="${esc(r.npsn)}"${r.npsn === cur ? ' selected' : ''}>${esc(r.nama)} (${esc(r.jenjang)}) · ${esc(r.npsn)}</option>`).join('');
+    };
+    ['ps_q'].forEach(i => $('#' + i).oninput = isi);
+    ['ps_j', 'ps_k'].forEach(i => $('#' + i).onchange = isi);
+    $('#ps_s').onchange = () => { npsn = $('#ps_s').value; try { sessionStorage.setItem('psk', npsn); } catch (e) {} muat(npsn); };
+    isi();
+  }
+  if (npsn) muat(npsn);
+}
+
+function paintSekolah(r) {
+  const s = r.sekolah, g = r.guru || [], kep = (r.kepsek || [])[0], rb = r.rombel || [], pb = r.pembina || [];
+  const v = x => (x === '' || x == null) ? '<span class="mu">–</span>' : esc(x);
+  const vd = x => x ? esc(fmtDate(x)) : '<span class="mu">–</span>';
+  const row = (l, x) => `<dt>${esc(l)}</dt><dd>${x}</dd>`;
+  const num = x => { const n = parseFloat(x); return isFinite(n) ? n : 0; };
+  const hitung = (a, f) => a.reduce((m, x) => { const k = f(x) || '(belum diisi)'; m[k] = (m[k] || 0) + 1; return m; }, {});
+  const chips = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => `<span class="badge" style="margin:2px 4px 2px 0">${esc(k)} · <b>${o[k]}</b></span>`).join('') || '<span class="mu">–</span>';
+  const lat = parseFloat(s.lat), lng = parseFloat(s.lng), adaPeta = isFinite(lat) && isFinite(lng) && !(lat === 0 && lng === 0);
+  const induk = g.filter(x => x.status_tugas !== 'Non Induk'), non = g.filter(x => x.status_tugas === 'Non Induk');
+  const nGuru = induk.filter(x => x.jenis_ptk === 'Guru').length, nTendik = induk.filter(x => x.jenis_ptk === 'Tenaga Kependidikan').length;
+  const nAsn = induk.filter(x => PSK_ASN.includes(x.status)).length;
+  const tas = [...new Set(rb.map(x => x.tahun_ajaran).filter(Boolean))].sort().reverse();
+  const kpi = (ico, val, lbl, sub) => `<div class="kpi-card"><div class="kpi-icon">${ico}</div><div style="min-width:0"><b style="font-size:17px;line-height:1.3;overflow-wrap:anywhere">${val}</b><small>${esc(lbl)}</small>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+  const stat = s.status_sekolah ? `<span class="badge ${s.status_sekolah === 'Negeri' ? 'ok' : 'wr'}" style="margin-right:6px">${esc(s.status_sekolah)}</span>` : '';
+  $('#psv').innerHTML = `
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:22px 24px;margin-bottom:16px;border-radius:18px;color:#fff;background:linear-gradient(125deg,#0f172a 0%,#1e3a8a 55%,#2563eb 100%);box-shadow:0 14px 30px rgba(15,23,42,.18)">
+    <div style="font-size:44px;line-height:1">🏫</div>
+    <div style="min-width:0;flex:1"><div style="font-size:10px;letter-spacing:.12em;font-weight:750;color:#a9c9f7">PROFIL SATUAN PENDIDIKAN</div>
+      <h2 style="margin:3px 0 6px;font-size:22px;overflow-wrap:anywhere">${esc(s.nama)}</h2>
+      <div style="font-size:13px;color:#d6e5fa">NPSN ${esc(s.npsn)}${s.kecamatan ? ' · Kec. ' + esc(s.kecamatan) : ''}${s.desa ? ' · ' + esc(s.desa) : ''}</div>
+      <div style="margin-top:8px">${stat}${s.jenjang ? `<span class="badge" style="margin-right:6px">${esc(s.jenjang)}</span>` : ''}${s.akreditasi ? `<span class="badge">Akreditasi ${esc(s.akreditasi)}</span>` : ''}</div></div>
+  </div>
+  <div class="dash-kpis" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    ${kpi('🧒', rb.length ? num(rb.filter(x => x.tahun_ajaran === tas[0]).reduce((a, x) => a + num(x.jumlah_siswa), 0)) : v(s.jumlah_siswa), 'Jumlah Siswa', rb.length ? 'menurut rombel TA ' + esc(tas[0]) : 'menurut Data Sekolah')}
+    ${kpi('📚', rb.length ? rb.filter(x => x.tahun_ajaran === tas[0]).length : '<span class="mu">–</span>', 'Rombongan Belajar', rb.length ? 'TA ' + esc(tas[0]) : 'belum ada data rombel')}
+    ${kpi('👨‍🏫', nGuru, 'Guru', non.length ? '+ ' + non.length + ' tugas non induk' : '')}
+    ${kpi('🗂️', nTendik, 'Tenaga Kependidikan', '')}
+    ${kpi('🪪', induk.length ? nAsn + ' / ' + induk.length : '<span class="mu">–</span>', 'ASN dari total PTK induk', induk.length ? 'PNS, CPNS, PPPK' : '')}
+    ${kpi('👨‍💼', kep ? esc(kep.nama) : '<span class="mu">Belum ada</span>', 'Kepala Sekolah', kep && kep.status_kepsek ? esc(kep.status_kepsek) : '')}
+  </div>
+  <div class="dash-grid" style="margin-bottom:14px">
+    <div class="card"><h3>Identitas Sekolah</h3><dl>
+      ${row('NPSN', v(s.npsn))}${row('Nama Sekolah', v(s.nama))}${row('Jenjang', v(s.jenjang))}${row('Status', v(s.status_sekolah))}${row('Akreditasi', v(s.akreditasi))}
+      ${row('Alamat', v(s.alamat))}${row('Desa / Kelurahan', v(s.desa))}${row('Kecamatan', v(s.kecamatan))}${row('No. Telepon', v(s.no_telp))}${row('Jumlah Siswa (data sekolah)', v(s.jumlah_siswa))}
+      ${row('Koordinat', adaPeta ? esc(s.lat + ', ' + s.lng) + ` &nbsp;<a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(lat + ',' + lng)}">Buka Google Maps</a>` : '<span class="mu">belum diisi</span>')}
+    </dl></div>
+    <div>
+      <div class="card"><h3>Kepala Sekolah</h3>${kep ? `<dl>${row('Nama', v(kep.nama))}${row('NIP', v(kep.nip))}${row('Status Jabatan', v(kep.status_kepsek))}${row('Pangkat / Gol', v(kep.golongan))}${row('No. SK', v(kep.no_sk))}${row('TMT Jabatan', vd(kep.tmt))}${row('No. HP', v(kep.no_hp))}</dl>` : '<div class="empty">Belum ada data kepala sekolah untuk sekolah ini.</div>'}</div>
+      <div class="card"><h3>Pengawas Pembina</h3>${pb.length ? pb.map((p, i) => `<div style="padding:8px 0;${i ? 'border-top:1px solid #f1f5f9' : ''}${p.status === 'Pensiun' ? ';color:#dc2626' : ''}"><b>${esc(p.nama)}</b>${p.status && p.status !== 'Aktif' ? ` <span class="badge ${p.status === 'Pensiun' ? 'er' : 'wr'}">${esc(p.status)}</span>` : ''}${!p.cocok ? ' <span class="badge wr">nama perlu dikoreksi</span>' : ''}
+        <div class="mu" style="font-size:12px">${esc(p.kategori)}${p.nip ? ' · NIP ' + esc(p.nip) : ''}${p.pangkat_gol ? ' · ' + esc(p.pangkat_gol) : ''}</div></div>`).join('') : '<div class="empty">Belum tercatat di Wilayah Binaan pengawas.</div>'}</div>
+    </div>
+  </div>
+  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Rombongan Belajar</h3><div class="sp"></div>
+    ${tas.length ? `<label style="margin:0;display:flex;gap:6px;align-items:center">Tahun Ajaran <select id="ps_ta" style="width:auto">${tas.map(t => `<option>${esc(t)}</option>`).join('')}</select></label>` : ''}</div>
+    <div id="ps_rb" style="margin-top:10px"></div></div>
+  <div class="card"><h3>Guru dan Tenaga Kependidikan <span class="mu" style="font-weight:500;font-size:12px">(${g.length} data)</span></h3>
+    <div style="margin-bottom:10px"><div class="mu" style="font-size:12px">Status kepegawaian</div>${chips(hitung(induk, x => x.status))}
+      <div class="mu" style="font-size:12px;margin-top:6px">Jenis PTK</div>${chips(hitung(induk, x => x.jenis_ptk))}</div>
+    ${g.length ? '<div class="tools"><input id="ps_gq" type="search" placeholder="Cari nama / NIP / mapel…"><div class="sp"></div></div><div id="ps_gt"></div>' : '<div class="empty">Belum ada data guru untuk sekolah ini.</div>'}</div>`;
+  const gambarRb = () => {
+    const ta = $('#ps_ta') ? $('#ps_ta').value : '';
+    const list = rb.filter(x => x.tahun_ajaran === ta).sort((a, b) => String(a.tingkat).localeCompare(String(b.tingkat), 'id', { numeric: true }) || String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
+    $('#ps_rb').innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>No</th><th>Nama Rombel</th><th>Tingkat / Kelas</th><th>Jumlah Siswa</th></tr></thead><tbody>
+      ${list.map((x, i) => `<tr><td>${i + 1}</td><td>${v(x.nama_rombel)}</td><td>${v(x.tingkat)}</td><td>${v(x.jumlah_siswa)}</td></tr>`).join('')}
+      <tr><td></td><td colspan="2"><b>Total</b></td><td><b>${list.reduce((a, x) => a + num(x.jumlah_siswa), 0)}</b></td></tr></tbody></table></div>` : '<div class="empty">Belum ada data rombel untuk sekolah ini.</div>';
+  };
+  if ($('#ps_ta')) $('#ps_ta').onchange = gambarRb;
+  gambarRb();
+  const urut = g.slice().sort((a, b) => (a.status_tugas === 'Non Induk') - (b.status_tugas === 'Non Induk') || (b.jenis_ptk === 'Kepala Sekolah') - (a.jenis_ptk === 'Kepala Sekolah') || String(a.nama).localeCompare(String(b.nama)));
+  const gambarG = () => {
+    const q = ($('#ps_gq').value || '').toLowerCase();
+    const list = urut.filter(x => !q || (x.nama + ' ' + x.nip + ' ' + x.mapel + ' ' + x.jabatan_ptk).toLowerCase().includes(q));
+    $('#ps_gt').innerHTML = list.length ? `<div class="tw" style="max-height:480px"><table><thead><tr><th>No</th><th>Nama</th><th>NIP</th><th>Jenis PTK / Jabatan</th><th>Status</th><th>Pangkat / Gol</th><th>Mapel · Jam</th><th>Tugas</th></tr></thead><tbody>
+      ${list.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.nama)}</b><br><span class="mu">${esc(x.jenis_kelamin || '')}${x.pendidikan ? ' · ' + esc(x.pendidikan) : ''}</span></td><td style="white-space:nowrap">${v(x.nip)}</td>
+        <td>${v(x.jenis_ptk)}${x.jabatan_ptk ? '<br><span class="mu">' + esc(x.jabatan_ptk) + '</span>' : ''}</td><td>${v(x.status)}</td><td>${v(x.golongan)}</td>
+        <td>${x.mapel ? esc(x.mapel) : '<span class="mu">–</span>'}${x.jam_mengajar ? ' · ' + esc(x.jam_mengajar) + ' jam' : ''}</td>
+        <td><span class="badge ${x.status_tugas === 'Non Induk' ? 'wr' : ''}">${esc(x.status_tugas || 'Induk')}</span>${x.jabatan_kepsek === 'Ya' ? ' <span class="badge ok">Kepsek</span>' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Tidak ada yang cocok.</div>';
+  };
+  if ($('#ps_gq')) { $('#ps_gq').oninput = gambarG; gambarG(); }
 }
 
 /* ---------- Pembinaan Disiplin (hanya baca) ---------- */
