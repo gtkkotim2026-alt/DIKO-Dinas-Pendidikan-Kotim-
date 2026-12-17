@@ -61,7 +61,6 @@ const MENU = [
     { id: 'modul_pembinaan', t: 'Modul Pembinaan', ico: '🛡️' },
     { id: 'modul_mediasi', t: 'Modul Mediasi', ico: '⚖️' },
     { id: 'modul_mutasi', t: 'Modul Mutasi', ico: '🔄' },
-    { id: 'portal_guru', t: 'Modul Guru', ico: '📱' },
     { id: 'portal_sekolah', t: 'Modul Sekolah', ico: '🏫' }
   ]},
   { id: 'tentang', t: 'Tentang Pengembang', ico: '👨‍💻' }
@@ -266,9 +265,10 @@ function authReg() {
 }
 function authGuru() {
   $('#ab').innerHTML = `<form id="gf" novalidate>
-    <p class="mu">Pendaftaran akun Guru. Masukkan NIP dan Email. Data akan dicocokkan otomatis jika sudah ada di sistem.</p>
+    <p class="mu">Pendaftaran akun Guru. Masukkan NIP, tanggal lahir, dan email. NIP dan tanggal lahir harus sama dengan Data Guru (Dapodik) di sistem.</p>
     <div class="fg">
       <div class="full"><label>NIP <i>*</i></label><input id="g_nip" required pattern="[0-9]{8,18}" placeholder="NIP (angka)"></div>
+      <div class="full"><label>Tanggal Lahir <i>*</i></label><input id="g_tl" type="date" required></div>
       <div class="full"><label>Email <i>*</i></label><input id="g_email" type="email" required></div>
       <div class="full"><label>Foto Profil (opsional)</label><input id="g_foto" type="file" accept="image/*"></div>
       <div><label>Password <i>*</i></label><input id="g_pw" type="password" data-pw minlength="8" required></div>
@@ -285,7 +285,7 @@ function authGuru() {
     if ($('#g_pw').value !== $('#g_pw2').value) { ge.hidden = false; ge.textContent = 'Password tidak sama'; return; }
     const b = $('.btn', f); b.disabled = true;
     try {
-      const r = await api('registerGuru', { nip: $('#g_nip').value, email: $('#g_email').value, password: $('#g_pw').value });
+      const r = await api('registerGuru', { nip: $('#g_nip').value, tanggal_lahir: $('#g_tl').value, email: $('#g_email').value, password: $('#g_pw').value });
       $$('.tabs button')[0].click();
       authLogin(r.pesan || 'Pendaftaran guru berhasil. Login dengan NIP sebagai username.');
     } catch (er) { ge.hidden = false; ge.textContent = er.message; b.disabled = false; }
@@ -349,7 +349,10 @@ function goMediasi(r, keep) {
   sessionStorage.setItem('pdrf', JSON.stringify(r.refs || []));
   if (keep) location.href = 'mediasi.html'; else location.replace('mediasi.html');
 }
+/* Modul Guru: halaman terpisah (guru.html). Token sudah ada di sessionStorage 'tk'; guru.html memuat sendiri datanya. */
+function goGuru() { location.replace('guru.html'); }
 function init(r) {
+  if (r.user && r.user.role === 'guru') { goGuru(); return; }
   if (r.user && r.user.role === 'admin_pembinaan') { goPembinaan(r); return; }
   if (r.user && r.user.role === 'admin_mediasi') { goMediasi(r); return; }
   S.user = r.user; S.schema = r.schema; S.refs = r.refs;
@@ -359,7 +362,7 @@ function init(r) {
       <div class="brand-text">
         <div class="brand-name">DIKO</div>
         <div class="brand-sub" style="font-size:9.5px;line-height:1.35;max-width:180px">Sistem Informasi Terintegrasi untuk Tata Kelola Guru dan Tenaga Kependidikan<br>Dinas Pendidikan Kabupaten Kotawaringin Timur</div>
-        <div style="font-size:9px;color:#a78bfa;margin-top:6px;font-weight:600">Versi 1.92.25</div>
+        <div style="font-size:9px;color:#a78bfa;margin-top:6px;font-weight:600">Versi 1.93.0</div>
       </div>
     </div>
     <div style="padding:12px 14px 16px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:10px">
@@ -388,7 +391,7 @@ function init(r) {
   if (menus.has('wilayah_binaan')) { menus.add('wilayah_binaan_sd'); menus.add('wilayah_binaan_paud'); }   // SD & PAUD/PNF ikut hak akses yang sama dengan Wilayah Binaan (SMP), walau Code.gs belum diperbarui
   if (UPD_IDS.some(k => S.schema[k])) menus.add('update_data');   // menu update manual: tampil bila peran punya akses data guru/pegawai
   if (RO()) { menus.delete('sinkron_dapodik'); menus.delete('update_data'); }
-  const allowed = id => menus.has(id) || (role === 'guru' && (id === 'mutasi' || id === 'mediasi'));  // layanan di dalam Modul Guru
+  const allowed = id => menus.has(id);
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="nav-ico">${i.ico || '•'}</span><span class="nav-label">${esc(i.t)}</span></a>`;
   $('#nav').innerHTML = MENU.map(m => {
     if (m.g) { const its = m.items.filter(i => menus.has(i.id)); return its.length ? `<div class="grp">${esc(m.g)}</div>` + its.map(link).join('') : ''; }
@@ -407,7 +410,6 @@ async function route() {
   try { 
     if (id === 'modul_pembinaan') { goPembinaan({ token: S.token, user: S.user, refs: S.refs }, true); return; }
     else if (id === 'dashboard') await pageDash();
-    else if (id === 'portal_guru') await pagePortalGuru();
     else if (id === 'tentang') await pageTentang();
     else if (id === 'disiplin') await pagePembinaan();
     else if (id === 'mediasi' && S.user.role !== 'guru') await pageMediasi();
@@ -434,63 +436,6 @@ function openPw() {
 }
 
 /* ---------- dashboard ---------- */
-async function pagePortalGuru() {
-  $('#ttl').textContent = 'Portal Guru';
-  $('#view').innerHTML = '<div class="card mu">Memuat profil…</div>';
-  // Ambil data guru milik user (asumsi user punya npsn atau nip)
-  let guru = null;
-  try {
-    const all = (await api('list', { entity: 'guru' })).rows;
-    guru = all.find(g => g.nip === S.user.username || g.nik === S.user.username || g.nama === S.user.nama) || all[0];
-  } catch (e) {}
-  const nama = guru?.nama || S.user.nama || 'Guru';
-  const nip = guru?.nip || S.user.username || '–';
-  const sekolah = refName(guru?.npsn) || S.user.sekolah_nama || '–';
-  const foto = guru?.foto || S.user.foto || `https://ui-avatars.com/api/?name=${encodeURIComponent(nama)}&background=1a56db&color=fff&size=120`;
-
-  $('#view').innerHTML = `
-  <div style="max-width:480px;margin:0 auto">
-    <div class="card" style="text-align:center;padding:24px 16px">
-      <img src="${esc(foto)}" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:4px solid #e0e7ff" alt="">
-      <h2 style="margin:12px 0 4px">${esc(nama)}</h2>
-      <div class="mu">NIP ${esc(nip)}</div>
-      <div style="margin-top:6px;font-weight:600">${esc(sekolah)}</div>
-    </div>
-    <div style="margin-top:16px">
-      <h3 style="margin:0 0 10px;font-size:16px">Layanan Kepegawaian</h3>
-      <div class="card" style="padding:0;overflow:hidden">
-        <a href="#/mutasi" style="display:flex;align-items:center;padding:16px;text-decoration:none;color:inherit;border-bottom:1px solid #eee">
-          <span style="font-size:24px;margin-right:12px">🔄</span>
-          <div><b>Usul Mutasi</b><div class="mu" style="font-size:12px">Ajukan perpindahan tugas</div></div>
-        </a>
-        <a href="#/mediasi" style="display:flex;align-items:center;padding:16px;text-decoration:none;color:inherit">
-          <span style="font-size:24px;margin-right:12px">⚖️</span>
-          <div><b>Permohonan Izin Perceraian</b><div class="mu" style="font-size:12px">Ajukan mediasi & izin cerai</div></div>
-        </a>
-      </div>
-    </div>
-    <div style="margin-top:16px">
-      <h3 style="margin:0 0 10px;font-size:16px">Status Usulan Saya</h3>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9">
-          <div><b>Usul Mutasi</b><div class="mu" style="font-size:12px">Status: Sedang Proses</div></div>
-          <span class="badge wr">Proses</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0">
-          <div><b>Izin Perceraian</b><div class="mu" style="font-size:12px">Status: Rekomendasi Terbit</div></div>
-          <button class="btn sm" onclick="cetakRekomDemo()">Cetak Rekom</button>
-        </div>
-      </div>
-    </div>
-  </div>`;
-}
-
-function cetakRekomDemo() {
-  openPrint('Rekomendasi', `<h2>Rekomendasi Izin Perceraian</h2>
-    <p>Berdasarkan hasil mediasi, dengan ini diberikan rekomendasi untuk proses izin perceraian atas nama guru yang bersangkutan.</p>
-    <div class="sign"><div></div><div>Kepala Dinas,<br><br><br><br><b>${KADIS.nama}</b><br>NIP ${KADIS.nip}</div></div>`);
-}
-
 async function pageTentang() {
   $('#ttl').textContent = 'Tentang Pengembang';
   $('#view').innerHTML = `
