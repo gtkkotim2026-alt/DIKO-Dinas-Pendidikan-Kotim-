@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIKO - Modul Guru</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1a56db">
+<style>
+:root{--p:#1a56db;--navy:#0f172a;--bg:#f8fafc;--tx:#0f172a;--mu:#64748b;--bd:#e2e8f0;--ok:#059669;--okb:#d1fae5;--wr:#d97706;--wrb:#fef3c7;--er:#dc2626;--erb:#fee2e2;--shadow:0 4px 6px -1px rgb(0 0 0/.05),0 2px 4px -2px rgb(0 0 0/.05)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{font:14px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased}
+h2,h3{margin:0;letter-spacing:-.025em;font-weight:700}h3{font-size:15px;margin:2px 0 12px;color:#233653}.mu{color:var(--mu)}.sp{flex:1}
+#bar{display:none;position:fixed;top:0;left:0;right:0;height:3px;z-index:100;background:linear-gradient(90deg,#185abc,#74a9ff,#185abc);background-size:200%;animation:bar 1s linear infinite}@keyframes bar{to{background-position:-200% 0}}
+.btn{font:inherit;font-weight:600;border:none;background:linear-gradient(135deg,#1a56db,#1e40af);color:#fff;border-radius:10px;padding:10px 16px;cursor:pointer;white-space:nowrap}.btn:hover{filter:brightness(1.05)}.btn:disabled{opacity:.5;cursor:not-allowed}.btn.sec{background:#fff;color:#334155;border:1px solid var(--bd)}.btn.dan{background:#fff;color:var(--er);border:1px solid #fecaca}.btn.sm{padding:6px 12px;font-size:12px;border-radius:8px}
+input,select,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid #d5deeb;border-radius:9px;background:#fff;color:var(--tx)}input:focus,select:focus,textarea:focus{outline:0;border-color:#5c91df;box-shadow:0 0 0 3px rgba(56,120,213,.13)}
+label{display:block;font-weight:650;font-size:12px;color:#42516a;margin-bottom:5px}label i{color:var(--er);font-style:normal}
+.card{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}.card.err{color:var(--er);background:var(--erb);border-color:#fecaca}
+.badge{display:inline-flex;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#475569;white-space:nowrap}.badge.ok{background:var(--okb);color:var(--ok)}.badge.wr{background:var(--wrb);color:var(--wr)}.badge.er{background:var(--erb);color:var(--er)}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px}.fg .full{grid-column:1/-1}.msg{padding:11px 13px;border-radius:9px;margin:13px 0;background:var(--erb);color:var(--er);border:1px solid #f4cdd1}
+/* kerangka */
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd);padding:10px 20px}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:grid;place-items:center;font-weight:800;font-size:19px;color:#fff;flex:none}
+.hb b{display:block;font-size:16px;line-height:1.1;color:var(--navy)}.hb small{font-size:10px;color:var(--mu)}
+.who{font-size:12px;color:#52627b;text-align:right;line-height:1.3}.who b{display:block;color:var(--tx)}
+nav{display:flex;gap:6px;max-width:1100px;margin:0 auto;padding:12px 20px 0;overflow-x:auto}
+nav a{display:flex;align-items:center;gap:7px;padding:9px 15px;border-radius:10px;color:#475569;text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap;border:1px solid transparent}
+nav a:hover{background:#eef2ff}nav a.on{background:linear-gradient(100deg,#6366f1,#8b5cf6);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:16px 20px 40px}
+h1#ttl{font-size:19px;margin:6px 0 14px;font-weight:750;color:#172b4d}
+/* data */
+.tw{overflow:auto;border:1px solid var(--bd);border-radius:12px;background:#fff}table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}th,td{padding:11px 13px;text-align:left;border-bottom:1px solid #f1f5f9;vertical-align:middle}th{background:#f8fafc;color:#475569;font-weight:600;white-space:nowrap}tr:last-child td{border-bottom:0}td.act{text-align:right;white-space:nowrap}td.act .btn{margin:2px 1px}
+.empty{padding:36px 20px;text-align:center;color:var(--mu);background:#fbfcfe;border:1px dashed var(--bd);border-radius:10px}
+dl{display:grid;grid-template-columns:170px 1fr;gap:9px 14px;margin:0}dt{color:var(--mu);font-size:12px}dd{margin:0;word-break:break-word;font-weight:550}
+.dash-welcome{display:flex;gap:18px;align-items:center;padding:22px 26px;margin-bottom:18px;border-radius:20px;color:#fff;background:linear-gradient(125deg,#0f172a 0%,#1e3a8a 55%,#2563eb 100%);box-shadow:0 20px 40px rgba(15,23,42,.18)}.dash-welcome h2{font-size:22px;margin:4px 0}.dash-welcome p{margin:0;color:#d6e5fa;font-size:13px}.eyebrow{font-size:10px;letter-spacing:.12em;font-weight:750;color:#a9c9f7}
+.dash-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:14px}.kpi-card{display:flex;align-items:center;gap:13px;background:#fff;border:1px solid var(--bd);border-radius:13px;padding:16px;box-shadow:var(--shadow)}.kpi-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eaf2ff;font-size:21px;flex:none}.kpi-card b{display:block;color:#1c3761}.kpi-card small{display:block;color:var(--mu);font-size:11px;margin-top:3px}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dash-panel{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:18px;box-shadow:var(--shadow);min-width:0}.panel-title{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}.panel-title b{font-size:13px;color:#263b5b}.panel-title span{font-size:10px}
+.mini-track{height:8px;background:#edf1f7;border-radius:20px;overflow:hidden}.mini-track i{display:block;background:linear-gradient(90deg,#2b72cc,#75a9ee);border-radius:20px}
+/* modal & toast */
+.modal{position:fixed;inset:0;background:rgba(12,29,57,.58);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:28px 12px;overflow:auto}.modal .box{background:#fff;border-radius:18px;width:100%;max-width:560px;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,.25)}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--bd);background:#fbfcff}.x{font-size:24px;line-height:1;background:none;border:0;cursor:pointer;color:var(--mu)}.mb{padding:20px}.mf{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--bd);background:#fbfcff}.merr{margin:0 20px 14px;padding:11px 13px;border-radius:9px;background:var(--erb);color:var(--er);border:1px solid #f4cdd1}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,420px);pointer-events:none}#toast div{background:#1d2c43;color:#fff;padding:11px 17px;border-radius:10px;font-size:13px}#toast div.er{background:#b42332}#toast div.ok{background:#087a56}
+@media(max-width:800px){.dash-kpis{grid-template-columns:1fr 1fr}.dash-grid{grid-template-columns:1fr}}
+@media(max-width:520px){header{padding:9px 12px}.who{display:none}nav{padding:10px 12px 0}main{padding:12px}.card{padding:15px}.dash-kpis{grid-template-columns:1fr}.dash-welcome{padding:16px}.fg{grid-template-columns:1fr}dl{grid-template-columns:1fr;gap:2px}dt{margin-top:8px}}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<header>
+  <div class="logo">D</div>
+  <div class="hb"><b>DIKO</b><small>Modul Guru · Disdik Kotawaringin Timur</small></div>
+  <div class="sp"></div>
+  <div class="who" id="who"></div>
+  <button class="btn sec sm" id="out">Keluar</button>
+</header>
+<nav id="nav">
+  <a href="#/biodata" data-id="biodata">👤 Biodata Guru</a>
+  <a href="#/mutasi" data-id="mutasi">🔄 Permohonan Mutasi</a>
+  <a href="#/password" data-id="password">🔑 Ubah Password</a>
+</nav>
+<main><h1 id="ttl"></h1><div id="view"><div class="card mu">Memuat…</div></div></main>
+<div id="toast"></div>
+<script src="config.js"></script>
+<script>
+'use strict';
+/* DIKO — Modul Guru (halaman terpisah dari aplikasi utama). Memakai API Apps Script yang sama (config.js). */
+const CFG = window.APP_CONFIG || {};
+const S = { token: sessionStorage.getItem('tk'), user: null, refs: [] };
+let busy = 0;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : v; };
+const refName = npsn => { const s = S.refs.find(x => x.npsn === npsn); return s ? s.nama : (npsn || ''); };
+function bcls(v) {
+  if (['Disetujui', 'Selesai'].includes(v)) return 'ok';
+  if (['Diusulkan', 'Diverifikasi'].includes(v)) return 'wr';
+  if (v === 'Ditolak') return 'er';
+  return '';
+}
+function toast(msg, type) { const d = document.createElement('div'); d.textContent = msg; if (type) d.className = type; $('#toast').appendChild(d); setTimeout(() => d.remove(), 3500); }
+function setBusy(n) { busy += n; $('#bar').style.display = busy > 0 ? 'block' : 'none'; }
+function leave() { ['tk', 'pdtk', 'pdus', 'pdrf'].forEach(k => sessionStorage.removeItem(k)); location.replace('index.html'); }
+async function api(action, payload = {}) {
+  if (!CFG.API_URL || CFG.API_URL.indexOf('GANTI') >= 0) throw new Error('API_URL belum diisi di config.js');
+  setBusy(1);
+  try {
+    let res;
+    try { res = await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: S.token }, payload)) }); }
+    catch (e) { throw new Error('Tidak dapat terhubung ke server. Periksa koneksi.'); }
+    const j = await res.json();
+    if (!j.ok) { if (j.expired) { leave(); } throw new Error(j.error || 'Terjadi kesalahan'); }
+    return j;
+  } finally { setBusy(-1); }
+}
+function modal(title, body, onSubmit, opt = {}) {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<form class="box" novalidate><div class="mh"><b>${esc(title)}</b><button type="button" class="x" aria-label="Tutup">×</button></div><div class="mb">${body}</div><div class="merr" hidden></div><div class="mf"><button type="button" class="btn sec" data-c>${opt.cancel || 'Batal'}</button><button class="btn">${esc(opt.ok || 'Simpan')}</button></div></form>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $('.x', m).onclick = close; $('[data-c]', m).onclick = close;
+  $('form', m).onsubmit = async e => {
+    e.preventDefault();
+    if (!e.target.checkValidity()) { e.target.reportValidity(); return; }
+    const b = $('.mf .btn:not(.sec)', m); b.disabled = true;
+    try { await onSubmit(m); close(); } catch (er) { const x = $('.merr', m); x.hidden = false; x.textContent = er.message; b.disabled = false; }
+  };
+  return m;
+}
+const SHOWPW = '<label style="font-weight:400;display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" data-show style="width:auto"> Tampilkan password</label>';
+function bindShow(root) { const c = $('[data-show]', root); if (!c) return; c.onchange = () => $$('[data-pw]', root).forEach(i => { i.type = c.checked ? 'text' : 'password'; }); }
+
+/* ---------- MODUL GURU ---------- */
+const gv = x => (x === '' || x == null) ? '<span class="mu">–</span>' : esc(x);
+const gvd = x => x ? esc(fmtDate(x)) : '<span class="mu">–</span>';
+function gfoto(nama, sz) { return S.user.foto || `https://ui-avatars.com/api/?name=${encodeURIComponent(nama)}&background=1a56db&color=fff&size=${sz}`; }
+
+/* Biodata Guru (beranda Modul Guru): dashboard + data pokok Dapodik milik guru yang login */
+async function pagePortalGuru() {
+  $('#ttl').textContent = 'Biodata Guru';
+  $('#view').innerHTML = '<div class="card mu">Memuat biodata…</div>';
+  const r = await api('guruSaya');
+  if (!r.ada) {
+    $('#view').innerHTML = `<div class="card"><h3>Data guru belum ditemukan</h3>
+      <p class="mu">Akun <b>${esc(r.akun.username)}</b> belum cocok dengan Data Guru. Pastikan NIP Anda sudah tercatat di Dapodik/Disdik, atau hubungi operator sekolah.</p></div>`;
+    return;
+  }
+  const g = r.induk, sk = r.sekolah, nama = g.nama || r.akun.nama;
+  const mk = (g.masa_kerja_tahun || g.masa_kerja_bulan) ? `${g.masa_kerja_tahun || 0} th ${g.masa_kerja_bulan || 0} bln` : '';
+  const jam = Number(g.jam_mengajar) || 0, jamPct = Math.min(100, Math.round(jam * 100 / 24));
+  const kpi = (ico, val, lbl) => `<div class="kpi-card"><div class="kpi-icon">${ico}</div><div style="min-width:0"><b style="font-size:16px;line-height:1.3;overflow-wrap:anywhere">${val}</b><small>${esc(lbl)}</small></div></div>`;
+  const row = (l, v) => `<dt>${esc(l)}</dt><dd>${v}</dd>`;
+  const sertif = g.bidang_studi_sertifikasi;
+  const lk = r.lengkap, lkCol = lk.persen >= 90 ? '#059669' : lk.persen >= 60 ? '#d97706' : '#dc2626';
+  $('#view').innerHTML = `
+  <style>@media(max-width:520px){.gbio dl{grid-template-columns:1fr;gap:2px}.gbio dt{margin-top:8px}}</style>
+  <div class="gbio">
+    <div class="dash-welcome">
+      <div style="display:flex;align-items:center;gap:16px;min-width:0">
+        <img src="${esc(gfoto(nama, 120))}" style="width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.35);flex:none" alt="">
+        <div style="min-width:0"><div class="eyebrow">MODUL GURU</div><h2>${esc(nama)}</h2>
+          <p>NIP ${esc(g.nip || r.akun.username)}${g.nuptk ? ' · NUPTK ' + esc(g.nuptk) : ''}</p>
+          <p>${esc(sk ? sk.nama : refName(g.npsn_sekolah) || '–')}${sk && sk.kecamatan ? ' · Kec. ' + esc(sk.kecamatan) : ''}</p></div>
+      </div>
+    </div>
+    <div class="dash-kpis">
+      ${kpi('🪪', gv(g.status), 'Status Kepegawaian')}
+      ${kpi('💼', gv(g.jabatan_ptk || g.jenis_ptk), 'Jabatan PTK')}
+      ${kpi('🏅', gv(g.golongan), 'Pangkat / Golongan')}
+      ${kpi('🎓', gv(g.pendidikan), 'Pendidikan Terakhir')}
+      ${kpi('📜', sertif ? esc(sertif) : '<span class="mu">Belum tercatat</span>', 'Sertifikasi (Bidang Studi)')}
+      ${kpi('⏳', mk ? esc(mk) : '<span class="mu">–</span>', 'Masa Kerja')}
+    </div>
+    <div class="dash-grid" style="margin-bottom:14px">
+      <div class="dash-panel">
+        <div class="panel-title"><b>Jam Mengajar per Minggu</b><span class="mu">beban standar 24 JTM</span></div>
+        <div style="font-size:26px;font-weight:800;color:#1c3761">${g.jam_mengajar ? esc(g.jam_mengajar) : '–'} <span class="mu" style="font-size:12px;font-weight:500">jam / minggu</span></div>
+        <div class="mini-track" style="height:8px;margin-top:10px"><i style="width:${jamPct}%;height:100%"></i></div>
+        <div class="mu" style="font-size:11px;margin-top:6px">${g.mapel ? 'Mapel: ' + esc(g.mapel) : 'Mata pelajaran belum tercatat'}</div>
+      </div>
+      <div class="dash-panel">
+        <div class="panel-title"><b>Kelengkapan Data</b><span class="mu">dari data Dapodik</span></div>
+        <div style="font-size:26px;font-weight:800;color:${lkCol}">${lk.persen}%</div>
+        <div class="mini-track" style="height:8px;margin-top:10px"><i style="width:${lk.persen}%;height:100%;background:${lkCol}"></i></div>
+        <div class="mu" style="font-size:11px;margin-top:6px">${lk.kosong.length ? 'Belum terisi: ' + esc(lk.kosong.join(', ')) + '. Mintalah operator sekolah melengkapinya di Dapodik.' : 'Semua data pokok sudah terisi.'}</div>
+      </div>
+    </div>
+    <div class="dash-grid">
+      <div class="card"><h3>Identitas</h3><dl>
+        ${row('Nama', gv(g.nama))}${row('NIK', gv(g.nik))}${row('NUPTK', gv(g.nuptk))}${row('NIP', gv(g.nip))}
+        ${row('Jenis Kelamin', gv(g.jenis_kelamin))}${row('Tempat, Tgl Lahir', gv(g.tempat_lahir) + (g.tanggal_lahir ? ', ' + gvd(g.tanggal_lahir) : ''))}
+        ${row('No. HP', gv(g.no_hp))}${row('Email Akun', gv(r.akun.email))}</dl></div>
+      <div class="card"><h3>Kepegawaian</h3><dl>
+        ${row('Status Kepegawaian', gv(g.status))}${row('Jenis PTK', gv(g.jenis_ptk))}${row('Jabatan PTK', gv(g.jabatan_ptk))}
+        ${row('Pangkat / Gol', gv(g.golongan))}${row('TMT Pangkat', gvd(g.tmt_pangkat))}
+        ${row('SK CPNS', gv(g.sk_cpns))}${row('Tanggal CPNS', gvd(g.tanggal_cpns))}
+        ${row('SK Pengangkatan', gv(g.sk_pengangkatan))}${row('TMT Pengangkatan', gvd(g.tmt_pengangkatan))}
+        ${row('Masa Kerja', mk ? esc(mk) : gv(''))}</dl></div>
+      <div class="card"><h3>Pendidikan &amp; Sertifikasi</h3><dl>
+        ${row('Pendidikan', gv(g.pendidikan))}${row('Bidang Studi Pendidikan', gv(g.bidang_studi_pendidikan))}
+        ${row('Bidang Studi Sertifikasi', gv(g.bidang_studi_sertifikasi))}</dl></div>
+      <div class="card"><h3>Tempat Tugas</h3><dl>
+        ${row('Sekolah Induk', sk ? gv(sk.nama) + ` <span class="mu">(${esc(sk.npsn)})</span>` : gv(refName(g.npsn_sekolah)))}
+        ${row('Jenjang', gv(sk ? sk.jenjang : g.jenjang))}${row('Status Sekolah', gv(sk && sk.status_sekolah))}
+        ${row('Kecamatan', gv(sk ? sk.kecamatan : g.kecamatan))}${row('Alamat Sekolah', gv(sk && sk.alamat))}
+        ${row('Status Tugas', gv(g.status_tugas))}${row('Mata Pelajaran', gv(g.mapel))}${row('Jam Mengajar', g.jam_mengajar ? esc(g.jam_mengajar) + ' jam/minggu' : gv(''))}
+        ${row('Merangkap Kepala Sekolah', gv(g.jabatan_kepsek))}</dl>
+        ${r.non_induk.length ? `<h3 style="margin-top:16px">Tugas Tambahan (Non Induk)</h3>` + r.non_induk.map(n => `<div style="padding:8px 0;border-top:1px solid #f1f5f9"><b>${gv(n.sekolah ? n.sekolah.nama : '')}</b><div class="mu" style="font-size:12px">${n.mapel ? esc(n.mapel) : 'Mapel –'}${n.jam_mengajar ? ' · ' + esc(n.jam_mengajar) + ' jam/minggu' : ''}</div></div>`).join('') : ''}
+      </div>
+    </div>
+    <p class="mu" style="font-size:11px">Data bersumber dari Dapodik dan hanya dapat diubah melalui operator sekolah / admin Disdik. Terakhir sinkron: ${g.bulan_dapodik && g.tahun_dapodik ? esc(g.bulan_dapodik + '/' + g.tahun_dapodik) : '–'}.</p>
+  </div>`;
+}
+
+/* Permohonan Mutasi: ajukan, pantau status, tarik kembali selama masih "Diusulkan" */
+async function pageGuruMutasi() {
+  $('#ttl').textContent = 'Permohonan Mutasi';
+  $('#view').innerHTML = '<div class="card mu">Memuat…</div>';
+  const r = await api('guruMutasiList');
+  const tgt = x => x.jenis === 'Mutasi Keluar' ? gv(x.keterangan) : gv(refName(x.npsn_tujuan));
+  const rows = r.rows.map((x, i) => `<tr>
+    <td>${gvd(x.tgl_usul)}</td><td>${gv(x.jenis)}</td><td>${gv(refName(x.npsn_asal))}</td><td>${tgt(x)}</td>
+    <td><span class="badge ${bcls(x.status)}">${esc(x.status)}</span></td><td>${gv(x.no_sk)}</td>
+    <td class="act" style="min-width:0"><button class="btn sec sm" data-det="${i}">Detail</button>${x.bisa_batal ? `<button class="btn dan sm" data-bt="${esc(x.id)}">Batalkan</button>` : ''}</td></tr>`).join('');
+  $('#view').innerHTML = `
+    <div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">Ajukan Mutasi</h3>
+        <div class="mu" style="font-size:12px">${!r.ada ? 'Data Anda belum ada di Data Guru, hubungi operator sekolah.' : r.aktif ? 'Anda masih memiliki permohonan yang sedang diproses. Pengajuan baru dibuka setelah selesai atau ditolak.' : 'Permohonan diteruskan ke Admin Mutasi Disdik untuk diverifikasi. Sekolah asal: <b>' + esc(refName(r.asal)) + '</b>.'}</div></div>
+      <button class="btn" id="gm_new"${(!r.ada || r.aktif) ? ' disabled' : ''}>+ Ajukan Permohonan</button></div></div>
+    <div class="card"><h3>Riwayat Permohonan</h3>${r.rows.length ? `<div class="tw"><table><thead><tr><th>Tgl Usul</th><th>Jenis</th><th>Sekolah Asal</th><th>Tujuan</th><th>Status</th><th>No. SK</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada permohonan mutasi.</div>'}</div>`;
+  const reload = () => pageGuruMutasi().catch(e => { $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; });
+  $$('[data-bt]').forEach(b => b.onclick = async () => {
+    if (!confirm('Batalkan permohonan mutasi ini?')) return;
+    try { await api('guruMutasiBatal', { id: b.dataset.bt }); toast('Permohonan dibatalkan', 'ok'); reload(); } catch (e) { toast(e.message, 'er'); }
+  });
+  $$('[data-det]').forEach(b => b.onclick = () => {
+    const x = r.rows[+b.dataset.det];
+    modal('Detail Permohonan', `<dl><dt>Jenis</dt><dd>${gv(x.jenis)}</dd><dt>Tanggal Usul</dt><dd>${gvd(x.tgl_usul)}</dd><dt>Sekolah Asal</dt><dd>${gv(refName(x.npsn_asal))}</dd>
+      <dt>Tujuan</dt><dd>${tgt(x)}</dd><dt>Status</dt><dd><span class="badge ${bcls(x.status)}">${esc(x.status)}</span></dd><dt>No. SK</dt><dd>${gv(x.no_sk)}</dd>
+      <dt>Alasan</dt><dd>${gv(x.alasan)}</dd>${x.jenis === 'Antar Sekolah' ? `<dt>Keterangan</dt><dd>${gv(x.keterangan)}</dd>` : ''}</dl>`, async () => {}, { ok: 'Tutup', cancel: 'Tutup' });
+  });
+  const nb = $('#gm_new'); if (!nb) return;
+  nb.onclick = () => {
+    const m = modal('Permohonan Mutasi', `<div class="fg">
+      <div class="full"><label>Jenis Mutasi <i>*</i></label><select id="gm_j" required>${r.jenis.map(j => `<option>${esc(j)}</option>`).join('')}</select></div>
+      <div class="full" id="gm_t"><label>Sekolah Tujuan <i>*</i></label><select id="gm_s"><option value="">— pilih sekolah —</option>${S.refs.filter(s => s.npsn !== r.asal).map(s => `<option value="${esc(s.npsn)}">${esc(s.nama)} (${esc(s.jenjang)}) · ${esc(s.npsn)}</option>`).join('')}</select></div>
+      <div class="full" id="gm_k" hidden><label>Daerah / Instansi Tujuan <i>*</i></label><input id="gm_ket" maxlength="500" placeholder="mis. Kab. Seruyan, Kalimantan Tengah"></div>
+      <div class="full"><label>Alasan Mutasi <i>*</i></label><textarea id="gm_a" rows="4" minlength="10" maxlength="1000" required placeholder="Jelaskan alasan permohonan"></textarea></div></div>`,
+      async () => {
+        const j = $('#gm_j').value, antar = j === 'Antar Sekolah';
+        if (antar && !$('#gm_s').value) throw new Error('Pilih sekolah tujuan');
+        if (!antar && !$('#gm_ket').value.trim()) throw new Error('Isi daerah/instansi tujuan');
+        await api('guruMutasiSave', { jenis: j, npsn_tujuan: antar ? $('#gm_s').value : '', keterangan: antar ? '' : $('#gm_ket').value, alasan: $('#gm_a').value });
+        toast('Permohonan mutasi terkirim', 'ok'); reload();
+      }, { ok: 'Kirim Permohonan' });
+    const sync = () => { const antar = $('#gm_j', m).value === 'Antar Sekolah'; $('#gm_t', m).hidden = !antar; $('#gm_k', m).hidden = antar; };
+    $('#gm_j', m).onchange = sync; sync();
+  };
+}
+
+/* Ubah Password (halaman penuh; tombol "Ubah Password" di header tetap membuka jendela yang sama fungsinya) */
+function pageGuruPassword() {
+  $('#ttl').textContent = 'Ubah Password';
+  $('#view').innerHTML = `<form class="card" id="gpf" style="max-width:460px" novalidate><h3>Ubah Password</h3>
+    <p class="mu" style="font-size:12px">Gunakan password 8–64 karakter yang sulit ditebak dan tidak dipakai di layanan lain.</p>
+    <div class="fg"><div class="full"><label>Password lama <i>*</i></label><input id="gp0" type="password" data-pw autocomplete="current-password" required></div>
+    <div class="full"><label>Password baru (min. 8) <i>*</i></label><input id="gp1" type="password" data-pw minlength="8" maxlength="64" autocomplete="new-password" required></div>
+    <div class="full"><label>Ulangi password baru <i>*</i></label><input id="gp2" type="password" data-pw minlength="8" maxlength="64" autocomplete="new-password" required></div>
+    <div class="full">${SHOWPW}</div></div>
+    <div id="gpe" class="msg" hidden></div><p><button class="btn">Simpan Password</button></p></form>`;
+  bindShow($('#gpf'));
+  $('#gpf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, er = $('#gpe'); er.hidden = true;
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    if ($('#gp1').value !== $('#gp2').value) { er.hidden = false; er.textContent = 'Konfirmasi password tidak sama'; return; }
+    const b = $('.btn', f); b.disabled = true;
+    try { await api('changePassword', { oldPassword: $('#gp0').value, newPassword: $('#gp1').value }); toast('Password diperbarui', 'ok'); f.reset(); }
+    catch (x) { er.hidden = false; er.textContent = x.message; }
+    b.disabled = false;
+  };
+}
+
+
+
+/* ---------- rute & mulai ---------- */
+const PAGES = { biodata: pagePortalGuru, mutasi: pageGuruMutasi, password: pageGuruPassword };
+async function route() {
+  if (!S.user) return;
+  let id = location.hash.replace('#/', '');
+  if (!PAGES[id]) id = 'biodata';
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.id === id));
+  try { await PAGES[id](); } catch (e) { $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+window.addEventListener('hashchange', route);
+$('#out').onclick = async () => { try { await api('logout'); } catch (e) {} leave(); };
+(async function boot() {
+  if (!S.token) { leave(); return; }
+  try {
+    const r = await api('bootstrap');
+    if (!r.user || r.user.role !== 'guru') { location.replace('index.html'); return; }   // hanya akun guru
+    S.user = r.user; S.refs = r.refs || [];
+    $('#who').innerHTML = `<b>${esc(S.user.nama)}</b>Guru`;
+    route();
+  } catch (e) { leave(); }
+})();
+</script>
+</body>
+</html>
