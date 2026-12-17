@@ -80,7 +80,8 @@ function bcls(v) {
 }
 function toast(msg, type) { const d = document.createElement('div'); d.textContent = msg; if (type) d.className = type; $('#toast').appendChild(d); setTimeout(() => d.remove(), 3500); }
 function setBusy(n) { busy += n; $('#bar').style.display = busy > 0 ? 'block' : 'none'; }
-function leave() { ['tk', 'pdtk', 'pdus', 'pdrf'].forEach(k => sessionStorage.removeItem(k)); location.replace('index.html'); }
+function purge() { try { Object.keys(sessionStorage).filter(k => k.indexOf('gr_') === 0).forEach(k => sessionStorage.removeItem(k)); } catch (e) {} }
+function leave() { purge(); ['tk', 'pdtk', 'pdus', 'pdrf'].forEach(k => sessionStorage.removeItem(k)); location.replace('index.html'); }
 async function api(action, payload = {}) {
   if (!CFG.API_URL || CFG.API_URL.indexOf('GANTI') >= 0) throw new Error('API_URL belum diisi di config.js');
   setBusy(1);
@@ -116,13 +117,10 @@ const gvd = x => x ? esc(fmtDate(x)) : '<span class="mu">–</span>';
 function gfoto(nama, sz) { return S.user.foto || `https://ui-avatars.com/api/?name=${encodeURIComponent(nama)}&background=1a56db&color=fff&size=${sz}`; }
 
 /* Biodata Guru (beranda Modul Guru): dashboard + data pokok Dapodik milik guru yang login */
-async function pagePortalGuru() {
-  $('#ttl').textContent = 'Biodata Guru';
-  $('#view').innerHTML = '<div class="card mu">Memuat biodata…</div>';
-  const r = await api('guruSaya');
+function paintBiodata(r, t) {
   if (!r.ada) {
     $('#view').innerHTML = `<div class="card"><h3>Data guru belum ditemukan</h3>
-      <p class="mu">Akun <b>${esc(r.akun.username)}</b> belum cocok dengan Data Guru. Pastikan NIP Anda sudah tercatat di Dapodik/Disdik, atau hubungi operator sekolah.</p></div>`;
+      <p class="mu">Akun <b>${esc(r.akun.username)}</b> belum cocok dengan Data Guru. Pastikan NIP Anda sudah tercatat di Dapodik/Disdik, atau hubungi operator sekolah.</p><p>${stamp(t)}</p></div>`;
     return;
   }
   const g = r.induk, sk = r.sekolah, nama = g.nama || r.akun.nama;
@@ -188,54 +186,163 @@ async function pagePortalGuru() {
         ${r.non_induk.length ? `<h3 style="margin-top:16px">Tugas Tambahan (Non Induk)</h3>` + r.non_induk.map(n => `<div style="padding:8px 0;border-top:1px solid #f1f5f9"><b>${gv(n.sekolah ? n.sekolah.nama : '')}</b><div class="mu" style="font-size:12px">${n.mapel ? esc(n.mapel) : 'Mapel –'}${n.jam_mengajar ? ' · ' + esc(n.jam_mengajar) + ' jam/minggu' : ''}</div></div>`).join('') : ''}
       </div>
     </div>
-    <p class="mu" style="font-size:11px">Data bersumber dari Dapodik dan hanya dapat diubah melalui operator sekolah / admin Disdik. Terakhir sinkron: ${g.bulan_dapodik && g.tahun_dapodik ? esc(g.bulan_dapodik + '/' + g.tahun_dapodik) : '–'}.</p>
+    <p class="mu" style="font-size:11px">Data bersumber dari Dapodik dan hanya dapat diubah melalui operator sekolah / admin Disdik. Terakhir sinkron: ${g.bulan_dapodik && g.tahun_dapodik ? esc(g.bulan_dapodik + '/' + g.tahun_dapodik) : '–'}. ${stamp(t)}</p>
   </div>`;
 }
 
-/* Permohonan Mutasi: ajukan, pantau status, tarik kembali selama masih "Diusulkan" */
-async function pageGuruMutasi() {
-  $('#ttl').textContent = 'Permohonan Mutasi';
-  $('#view').innerHTML = '<div class="card mu">Memuat…</div>';
-  const r = await api('guruMutasiList');
+/* ---------- cache di browser (sessionStorage): pindah tab tidak memuat ulang; hilang saat Keluar / tab ditutup ---------- */
+let CUR = '';
+const cget = k => { try { return JSON.parse(sessionStorage.getItem('gr_' + k)); } catch (e) { return null; } };
+const cset = (k, d) => { try { sessionStorage.setItem('gr_' + k, JSON.stringify({ t: Date.now(), d })); } catch (e) {} };
+const cdel = k => { try { sessionStorage.removeItem('gr_' + k); } catch (e) {} };
+/* Tampilkan data tersimpan seketika; ambil dari server hanya bila belum ada, kedaluwarsa (ttl), atau dipaksa (force). */
+async function cached(page, key, ttl, paint, force) {
+  const ok = () => CUR === page;
+  const c = force ? null : cget(key);
+  if (c) { if (ok()) paint(c.d, c.t); if (Date.now() - c.t < ttl) return; }
+  try { const d = await api(key); cset(key, d); if (ok()) paint(d, Date.now()); }
+  catch (e) { if (!c) throw e; toast('Gagal memperbarui (' + e.message + '). Memakai data tersimpan.', 'er'); }
+}
+const stamp = t => `<span class="mu" style="font-size:11px">Diperbarui ${new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} · <a href="#" data-refresh>↻ Muat ulang</a></span>`;
+
+async function pagePortalGuru(force) {
+  $('#ttl').textContent = 'Biodata Guru';
+  if (force || !cget('guruSaya')) $('#view').innerHTML = '<div class="card mu">Memuat biodata…</div>';
+  await cached('biodata', 'guruSaya', 30 * 60000, paintBiodata, force);
+}
+
+/* ---------- berkas: maks. 500 KB per file; foto yang lebih besar dikecilkan otomatis, PDF harus sudah ≤ 500 KB ---------- */
+const MAXB = 500 * 1024, ACCEPT = 'application/pdf,image/jpeg,image/png';
+const readB64 = f => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(new Error('Gagal membaca file')); fr.readAsDataURL(f); });
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  let sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), q = 0.85;
+  for (let i = 0; i < 10; i++) {
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * sc)); c.height = Math.max(1, Math.round(bmp.height * sc));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= MAXB) return blob;
+    if (q > 0.5) q -= 0.1; else sc *= 0.8;
+  }
+  throw new Error('Foto terlalu besar, coba foto dengan resolusi lebih kecil');
+}
+async function preparePick(file) {
+  if (!(file.type === 'application/pdf' || /^image\/(jpeg|png)$/.test(file.type))) throw new Error('Format harus PDF, JPG, atau PNG');
+  let blob = file, mime = file.type, name = file.name;
+  if (file.size > MAXB) {
+    if (mime === 'application/pdf') throw new Error('PDF melebihi 500 KB. Kecilkan ukuran file terlebih dahulu.');
+    blob = await shrink(file); mime = 'image/jpeg'; name = name.replace(/\.\w+$/, '') + '.jpg';
+  }
+  return { name, mime, size: blob.size, b64: await readB64(blob) };
+}
+const kb = n => Math.max(1, Math.round(n / 1024)) + ' KB';
+async function bukaBerkas(id) {
+  const w = window.open('', '_blank');
+  try {
+    const f = await api('guruBerkasFile', { id });
+    const bin = atob(f.b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: f.mime }));
+    if (w) w.location = url; else window.open(url, '_blank');
+  } catch (e) { if (w) w.close(); toast(e.message, 'er'); }
+}
+
+/* Permohonan Mutasi: ajukan + unggah berkas, pantau status, tarik kembali selama masih "Diusulkan" */
+function paintMutasi(r, t) {
+  const defs = r.berkas_def || [];
   const tgt = x => x.jenis === 'Mutasi Keluar' ? gv(x.keterangan) : gv(refName(x.npsn_tujuan));
   const rows = r.rows.map((x, i) => `<tr>
     <td>${gvd(x.tgl_usul)}</td><td>${gv(x.jenis)}</td><td>${gv(refName(x.npsn_asal))}</td><td>${tgt(x)}</td>
-    <td><span class="badge ${bcls(x.status)}">${esc(x.status)}</span></td><td>${gv(x.no_sk)}</td>
-    <td class="act" style="min-width:0"><button class="btn sec sm" data-det="${i}">Detail</button>${x.bisa_batal ? `<button class="btn dan sm" data-bt="${esc(x.id)}">Batalkan</button>` : ''}</td></tr>`).join('');
+    <td><span class="badge ${bcls(x.status)}">${esc(x.status)}</span></td><td>${(x.berkas || []).length}/${defs.length}</td><td>${gv(x.no_sk)}</td>
+    <td class="act"><button class="btn sec sm" data-det="${i}">Detail &amp; Berkas</button>${x.bisa_batal ? `<button class="btn dan sm" data-bt="${esc(x.id)}">Batalkan</button>` : ''}</td></tr>`).join('');
   $('#view').innerHTML = `
     <div class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">Ajukan Mutasi</h3>
         <div class="mu" style="font-size:12px">${!r.ada ? 'Data Anda belum ada di Data Guru, hubungi operator sekolah.' : r.aktif ? 'Anda masih memiliki permohonan yang sedang diproses. Pengajuan baru dibuka setelah selesai atau ditolak.' : 'Permohonan diteruskan ke Admin Mutasi Disdik untuk diverifikasi. Sekolah asal: <b>' + esc(refName(r.asal)) + '</b>.'}</div></div>
       <button class="btn" id="gm_new"${(!r.ada || r.aktif) ? ' disabled' : ''}>+ Ajukan Permohonan</button></div></div>
-    <div class="card"><h3>Riwayat Permohonan</h3>${r.rows.length ? `<div class="tw"><table><thead><tr><th>Tgl Usul</th><th>Jenis</th><th>Sekolah Asal</th><th>Tujuan</th><th>Status</th><th>No. SK</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada permohonan mutasi.</div>'}</div>`;
-  const reload = () => pageGuruMutasi().catch(e => { $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; });
+    <div class="card"><h3>Riwayat Permohonan</h3>${r.rows.length ? `<div class="tw"><table><thead><tr><th>Tgl Usul</th><th>Jenis</th><th>Sekolah Asal</th><th>Tujuan</th><th>Status</th><th>Berkas</th><th>No. SK</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada permohonan mutasi.</div>'}
+      <p style="margin:10px 0 0">${stamp(t)}</p></div>`;
+  const reload = () => { cdel('guruMutasiList'); return pageGuruMutasi(true); };
   $$('[data-bt]').forEach(b => b.onclick = async () => {
-    if (!confirm('Batalkan permohonan mutasi ini?')) return;
+    if (!confirm('Batalkan permohonan mutasi ini? Berkas yang sudah diunggah ikut terhapus.')) return;
     try { await api('guruMutasiBatal', { id: b.dataset.bt }); toast('Permohonan dibatalkan', 'ok'); reload(); } catch (e) { toast(e.message, 'er'); }
   });
-  $$('[data-det]').forEach(b => b.onclick = () => {
-    const x = r.rows[+b.dataset.det];
-    modal('Detail Permohonan', `<dl><dt>Jenis</dt><dd>${gv(x.jenis)}</dd><dt>Tanggal Usul</dt><dd>${gvd(x.tgl_usul)}</dd><dt>Sekolah Asal</dt><dd>${gv(refName(x.npsn_asal))}</dd>
+  $$('[data-det]').forEach(b => b.onclick = () => openDetail(r.rows[+b.dataset.det], defs, tgt, reload));
+  const nb = $('#gm_new'); if (nb) nb.onclick = () => openForm(r, defs, reload);
+}
+
+function openDetail(x, defs, tgt, reload) {
+  const by = {}; (x.berkas || []).forEach(b => { by[b.kode] = b; });
+  const m = modal('Detail Permohonan', `<dl><dt>Jenis</dt><dd>${gv(x.jenis)}</dd><dt>Tanggal Usul</dt><dd>${gvd(x.tgl_usul)}</dd><dt>Sekolah Asal</dt><dd>${gv(refName(x.npsn_asal))}</dd>
       <dt>Tujuan</dt><dd>${tgt(x)}</dd><dt>Status</dt><dd><span class="badge ${bcls(x.status)}">${esc(x.status)}</span></dd><dt>No. SK</dt><dd>${gv(x.no_sk)}</dd>
-      <dt>Alasan</dt><dd>${gv(x.alasan)}</dd>${x.jenis === 'Antar Sekolah' ? `<dt>Keterangan</dt><dd>${gv(x.keterangan)}</dd>` : ''}</dl>`, async () => {}, { ok: 'Tutup', cancel: 'Tutup' });
+      <dt>Alasan</dt><dd>${gv(x.alasan)}</dd>${x.jenis === 'Antar Sekolah' ? `<dt>Keterangan</dt><dd>${gv(x.keterangan)}</dd>` : ''}</dl>
+    <h3 style="margin:16px 0 8px">Syarat-syarat <span class="mu" style="font-size:11px;font-weight:500">maks. 500 KB per berkas${x.bisa_batal ? '' : ' · tidak dapat diubah setelah diverifikasi'}</span></h3>
+    <div class="tw"><table><thead><tr><th>No</th><th>Syarat</th><th>Ada</th><th></th></tr></thead><tbody>${defs.map((d, i) => `<tr><td>${i + 1}.</td><td style="min-width:180px">${esc(d.l)}</td>
+      <td>${by[d.k] ? '<span class="badge ok">Ada</span>' : '<span class="badge er">Tidak Ada</span>'}</td>
+      <td class="act">${by[d.k] ? `<button type="button" class="btn sec sm" data-v="${esc(by[d.k].id)}">Lihat</button>` : ''}${x.bisa_batal ? `<label class="btn sec sm" style="margin:0 0 0 2px;display:inline-block">${by[d.k] ? 'Ganti' : 'Unggah'}<input type="file" hidden accept="${ACCEPT}" data-up="${esc(d.k)}"></label>` : ''}</td></tr>`).join('')}</tbody></table></div>`,
+    async () => {}, { ok: 'Tutup', cancel: 'Tutup' });
+  m.addEventListener('click', e => { const v = e.target.closest('[data-v]'); if (v) { e.preventDefault(); bukaBerkas(v.dataset.v); } });
+  m.addEventListener('change', async e => {
+    const inp = e.target.closest('[data-up]'); if (!inp || !inp.files[0]) return;
+    try {
+      const f = await preparePick(inp.files[0]);
+      await api('guruBerkasUpload', { mutasi_id: x.id, kode: inp.dataset.up, file_name: f.name, mime: f.mime, file_base64: f.b64 });
+      toast('Berkas tersimpan', 'ok'); m.remove(); reload();
+    } catch (er) { toast(er.message, 'er'); inp.value = ''; }
   });
-  const nb = $('#gm_new'); if (!nb) return;
-  nb.onclick = () => {
-    const m = modal('Permohonan Mutasi', `<div class="fg">
+}
+
+function openForm(r, defs, reload) {
+  const opts = S.refs.filter(s => s.npsn !== r.asal), lab = s => `${s.nama} (${s.jenjang}) · ${s.npsn}`, picks = {};
+  const m = modal('Permohonan Mutasi', `<div class="fg">
       <div class="full"><label>Jenis Mutasi <i>*</i></label><select id="gm_j" required>${r.jenis.map(j => `<option>${esc(j)}</option>`).join('')}</select></div>
-      <div class="full" id="gm_t"><label>Sekolah Tujuan <i>*</i></label><select id="gm_s"><option value="">— pilih sekolah —</option>${S.refs.filter(s => s.npsn !== r.asal).map(s => `<option value="${esc(s.npsn)}">${esc(s.nama)} (${esc(s.jenjang)}) · ${esc(s.npsn)}</option>`).join('')}</select></div>
+      <div class="full" id="gm_t"><label>Sekolah Tujuan <i>*</i></label><input id="gm_s" list="gm_dl" autocomplete="off" placeholder="Ketik nama sekolah atau NPSN…"><datalist id="gm_dl">${opts.map(s => `<option value="${esc(lab(s))}"></option>`).join('')}</datalist></div>
       <div class="full" id="gm_k" hidden><label>Daerah / Instansi Tujuan <i>*</i></label><input id="gm_ket" maxlength="500" placeholder="mis. Kab. Seruyan, Kalimantan Tengah"></div>
-      <div class="full"><label>Alasan Mutasi <i>*</i></label><textarea id="gm_a" rows="4" minlength="10" maxlength="1000" required placeholder="Jelaskan alasan permohonan"></textarea></div></div>`,
-      async () => {
-        const j = $('#gm_j').value, antar = j === 'Antar Sekolah';
-        if (antar && !$('#gm_s').value) throw new Error('Pilih sekolah tujuan');
-        if (!antar && !$('#gm_ket').value.trim()) throw new Error('Isi daerah/instansi tujuan');
-        await api('guruMutasiSave', { jenis: j, npsn_tujuan: antar ? $('#gm_s').value : '', keterangan: antar ? '' : $('#gm_ket').value, alasan: $('#gm_a').value });
-        toast('Permohonan mutasi terkirim', 'ok'); reload();
-      }, { ok: 'Kirim Permohonan' });
-    const sync = () => { const antar = $('#gm_j', m).value === 'Antar Sekolah'; $('#gm_t', m).hidden = !antar; $('#gm_k', m).hidden = antar; };
-    $('#gm_j', m).onchange = sync; sync();
-  };
+      <div class="full"><label>Alasan Mutasi <i>*</i></label><textarea id="gm_a" rows="3" minlength="10" maxlength="1000" required placeholder="Jelaskan alasan permohonan"></textarea></div>
+      <div class="full"><label>Berkas Persyaratan <span class="mu" style="font-weight:400">(PDF/JPG/PNG, maks. 500 KB per berkas; foto dikecilkan otomatis)</span></label>
+        ${defs.map((d, i) => `<div style="padding:8px 0;border-top:1px solid #f1f5f9"><div style="font-size:12px;font-weight:600;color:#334155">${i + 1}. ${esc(d.l)}${d.w ? ' <i>*</i>' : ''}</div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="file" data-pk="${esc(d.k)}" accept="${ACCEPT}" style="padding:6px"><span class="mu" style="font-size:11px;white-space:nowrap" data-st="${esc(d.k)}">Tidak Ada</span></div></div>`).join('')}</div></div>`,
+    async mm => {
+      const j = $('#gm_j', mm).value, antar = j === 'Antar Sekolah', val = $('#gm_s', mm).value.trim();
+      let tujuan = '';
+      if (antar) {
+        const hit = opts.find(s => lab(s) === val) || opts.find(s => s.npsn === val.toUpperCase());
+        if (!hit) throw new Error('Pilih sekolah tujuan dari daftar (ketik nama sekolah lalu pilih)');
+        tujuan = hit.npsn;
+      } else if (!$('#gm_ket', mm).value.trim()) throw new Error('Isi daerah/instansi tujuan');
+      defs.filter(d => d.w).forEach(d => { if (!picks[d.k]) throw new Error('Berkas wajib belum diunggah: ' + d.l.split(' disertai')[0]); });
+      const btn = $('.mf .btn:not(.sec)', mm), label = btn.textContent;
+      const res = await api('guruMutasiSave', { jenis: j, npsn_tujuan: tujuan, keterangan: antar ? '' : $('#gm_ket', mm).value, alasan: $('#gm_a', mm).value });
+      cdel('guruMutasiList');
+      const ks = Object.keys(picks), gagal = [];
+      for (let i = 0; i < ks.length; i++) {
+        btn.textContent = `Mengunggah berkas ${i + 1}/${ks.length}…`;
+        const f = picks[ks[i]];
+        try { await api('guruBerkasUpload', { mutasi_id: res.id, kode: ks[i], file_name: f.name, mime: f.mime, file_base64: f.b64 }); }
+        catch (e) { gagal.push((defs.find(d => d.k === ks[i]) || {}).l + ': ' + e.message); }
+      }
+      btn.textContent = label;
+      if (gagal.length) toast('Permohonan terkirim, tetapi ' + gagal.length + ' berkas gagal diunggah. Lengkapi lewat "Detail & Berkas". ' + gagal[0], 'er');
+      else toast('Permohonan mutasi terkirim', 'ok');
+      reload();
+    }, { ok: 'Kirim Permohonan' });
+  const sync = () => { const antar = $('#gm_j', m).value === 'Antar Sekolah'; $('#gm_t', m).hidden = !antar; $('#gm_k', m).hidden = antar; };
+  $('#gm_j', m).onchange = sync; sync();
+  m.addEventListener('change', async e => {
+    const inp = e.target.closest('[data-pk]'); if (!inp) return;
+    const k = inp.dataset.pk, st = $(`[data-st="${k}"]`, m);
+    delete picks[k];
+    if (!inp.files[0]) { st.textContent = 'Tidak Ada'; return; }
+    st.textContent = 'Memproses…';
+    try { const f = await preparePick(inp.files[0]); picks[k] = f; st.textContent = 'Ada · ' + kb(f.size); st.style.color = '#059669'; }
+    catch (er) { inp.value = ''; st.textContent = 'Tidak Ada'; st.style.color = ''; toast(er.message, 'er'); }
+  });
+}
+
+async function pageGuruMutasi(force) {
+  $('#ttl').textContent = 'Permohonan Mutasi';
+  if (force || !cget('guruMutasiList')) $('#view').innerHTML = '<div class="card mu">Memuat…</div>';
+  await cached('mutasi', 'guruMutasiList', 5 * 60000, paintMutasi, force);
 }
 
 /* Ubah Password (halaman penuh; tombol "Ubah Password" di header tetap membuka jendela yang sama fungsinya) */
@@ -264,21 +371,29 @@ function pageGuruPassword() {
 
 /* ---------- rute & mulai ---------- */
 const PAGES = { biodata: pagePortalGuru, mutasi: pageGuruMutasi, password: pageGuruPassword };
-async function route() {
+async function route(force) {
   if (!S.user) return;
   let id = location.hash.replace('#/', '');
   if (!PAGES[id]) id = 'biodata';
+  CUR = id;
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.id === id));
-  try { await PAGES[id](); } catch (e) { $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  try { await PAGES[id](force === true); } catch (e) { if (CUR === id) $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
+document.addEventListener('click', e => { if (e.target.closest('[data-refresh]')) { e.preventDefault(); route(true); } });
 $('#out').onclick = async () => { try { await api('logout'); } catch (e) {} leave(); };
 (async function boot() {
   if (!S.token) { leave(); return; }
   try {
-    const r = await api('bootstrap');
-    if (!r.user || r.user.role !== 'guru') { location.replace('index.html'); return; }   // hanya akun guru
-    S.user = r.user; S.refs = r.refs || [];
+    let b = cget('boot');
+    if (!b || b.d.tk !== S.token) {            // sesi/akun baru: buang cache lama lalu ambil dari server
+      purge();
+      const r = await api('bootstrap');
+      b = { d: { tk: S.token, user: r.user, refs: r.refs || [] } };
+      if (r.user && r.user.role === 'guru') cset('boot', b.d);
+    }
+    if (!b.d.user || b.d.user.role !== 'guru') { location.replace('index.html'); return; }   // hanya akun guru
+    S.user = b.d.user; S.refs = b.d.refs;
     $('#who').innerHTML = `<b>${esc(S.user.nama)}</b>Guru`;
     route();
   } catch (e) { leave(); }
