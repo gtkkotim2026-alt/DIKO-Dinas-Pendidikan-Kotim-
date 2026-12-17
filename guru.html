@@ -55,6 +55,7 @@ dl{display:grid;grid-template-columns:170px 1fr;gap:9px 14px;margin:0}dt{color:v
 </header>
 <nav id="nav">
   <a href="#/biodata" data-id="biodata">👤 Biodata Guru</a>
+  <a href="#/sekolah" data-id="sekolah">🏫 Data Sekolah</a>
   <a href="#/mutasi" data-id="mutasi">🔄 Permohonan Mutasi</a>
   <a href="#/password" data-id="password">🔑 Ubah Password</a>
 </nav>
@@ -247,6 +248,85 @@ async function bukaBerkas(id) {
   } catch (e) { if (w) w.close(); toast(e.message, 'er'); }
 }
 
+/* ---------- Data Sekolah: profil sekolah induk guru yang login (hanya baca) ---------- */
+function paintSekolah(r, t) {
+  if (!r.ada) {
+    $('#view').innerHTML = `<div class="card"><h3>Data sekolah belum ditemukan</h3>
+      <p class="mu">Data Guru Anda belum tercatat di sekolah mana pun. Pastikan NIP Anda sudah tercatat di Dapodik/Disdik, atau hubungi operator sekolah.</p><p>${stamp(t)}</p></div>`;
+    return;
+  }
+  const s = r.sekolah, g = r.guru || [], kep = (r.kepsek || [])[0], rb = r.rombel || [], pb = r.pembina || [];
+  const num = x => { const n = parseFloat(x); return isFinite(n) ? n : 0; };
+  const hitung = (a, f) => a.reduce((m, x) => { const k = f(x) || '(belum diisi)'; m[k] = (m[k] || 0) + 1; return m; }, {});
+  const chips = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => `<span class="badge" style="margin:2px 4px 2px 0">${esc(k)} · <b>${o[k]}</b></span>`).join('') || '<span class="mu">–</span>';
+  const row = (l, v) => `<dt>${esc(l)}</dt><dd>${v}</dd>`;
+  const lat = parseFloat(s.lat), lng = parseFloat(s.lng), adaPeta = isFinite(lat) && isFinite(lng) && !(lat === 0 && lng === 0);
+  const induk = g.filter(x => x.status_tugas !== 'Non Induk'), non = g.filter(x => x.status_tugas === 'Non Induk');
+  const ASN = ['PNS', 'CPNS', 'PPPK', 'PPPK Paruh Waktu'];
+  const tas = [...new Set(rb.map(x => x.tahun_ajaran).filter(Boolean))].sort().reverse();
+  const kpi = (ico, val, lbl, sub) => `<div class="kpi-card"><div class="kpi-icon">${ico}</div><div style="min-width:0"><b style="font-size:16px;line-height:1.3;overflow-wrap:anywhere">${val}</b><small>${esc(lbl)}</small>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+  const siswa = rb.length ? rb.filter(x => x.tahun_ajaran === tas[0]).reduce((a, x) => a + num(x.jumlah_siswa), 0) : (s.jumlah_siswa || '');
+  $('#view').innerHTML = `
+  <div class="dash-welcome">
+    <div style="display:flex;align-items:center;gap:16px;min-width:0">
+      <div style="font-size:46px;line-height:1">🏫</div>
+      <div style="min-width:0"><div class="eyebrow">SEKOLAH TEMPAT BERTUGAS</div><h2 style="overflow-wrap:anywhere">${esc(s.nama)}</h2>
+        <p>NPSN ${esc(s.npsn)}${s.kecamatan ? ' · Kec. ' + esc(s.kecamatan) : ''}${s.desa ? ' · ' + esc(s.desa) : ''}</p>
+        <p>${[s.jenjang, s.status_sekolah, s.akreditasi ? 'Akreditasi ' + s.akreditasi : ''].filter(Boolean).map(esc).join(' · ')}</p></div>
+    </div>
+  </div>
+  <div class="dash-kpis" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+    ${kpi('🧒', siswa !== '' ? esc(siswa) : '<span class="mu">–</span>', 'Jumlah Siswa', rb.length ? 'rombel TA ' + esc(tas[0]) : '')}
+    ${kpi('📚', rb.length ? rb.filter(x => x.tahun_ajaran === tas[0]).length : '<span class="mu">–</span>', 'Rombongan Belajar', '')}
+    ${kpi('👨‍🏫', induk.filter(x => x.jenis_ptk === 'Guru').length, 'Guru', non.length ? '+ ' + non.length + ' tugas non induk' : '')}
+    ${kpi('🗂️', induk.filter(x => x.jenis_ptk === 'Tenaga Kependidikan').length, 'Tenaga Kependidikan', '')}
+    ${kpi('👨‍💼', kep ? esc(kep.nama) : '<span class="mu">Belum ada</span>', 'Kepala Sekolah', kep && kep.status_kepsek ? esc(kep.status_kepsek) : '')}
+  </div>
+  <div class="dash-grid" style="margin-bottom:14px">
+    <div class="card"><h3>Identitas Sekolah</h3><dl>
+      ${row('NPSN', gv(s.npsn))}${row('Nama Sekolah', gv(s.nama))}${row('Jenjang', gv(s.jenjang))}${row('Status', gv(s.status_sekolah))}${row('Akreditasi', gv(s.akreditasi))}
+      ${row('Alamat', gv(s.alamat))}${row('Desa / Kelurahan', gv(s.desa))}${row('Kecamatan', gv(s.kecamatan))}${row('No. Telepon', gv(s.no_telp))}
+      ${row('Koordinat', adaPeta ? esc(s.lat + ', ' + s.lng) + ` &nbsp;<a class="btn sm sec" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(lat + ',' + lng)}">Google Maps</a>` : '<span class="mu">belum diisi</span>')}
+    </dl></div>
+    <div>
+      <div class="card"><h3>Kepala Sekolah</h3>${kep ? `<dl>${row('Nama', gv(kep.nama))}${row('Status Jabatan', gv(kep.status_kepsek))}${row('TMT Jabatan', gvd(kep.tmt))}</dl>` : '<div class="empty">Belum ada data kepala sekolah.</div>'}</div>
+      <div class="card"><h3>Pengawas Pembina</h3>${pb.length ? pb.map((p, i) => `<div style="padding:8px 0;${i ? 'border-top:1px solid #f1f5f9' : ''}"><b>${esc(p.nama)}</b>${p.status === 'Pensiun' ? ' <span class="badge er">Pensiun</span>' : ''}<div class="mu" style="font-size:12px">${esc(p.kategori)}</div></div>`).join('') : '<div class="empty">Belum tercatat.</div>'}</div>
+    </div>
+  </div>
+  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Rombongan Belajar</h3><div class="sp"></div>
+    ${tas.length ? `<label style="margin:0;display:flex;gap:6px;align-items:center">Tahun Ajaran <select id="sk_ta" style="width:auto">${tas.map(x => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}</div>
+    <div id="sk_rb" style="margin-top:10px"></div></div>
+  <div class="card"><h3>Guru dan Tenaga Kependidikan <span class="mu" style="font-weight:500;font-size:12px">(${g.length} data)</span></h3>
+    <div style="margin-bottom:10px"><div class="mu" style="font-size:12px">Status kepegawaian</div>${chips(hitung(induk, x => x.status))}
+      <div class="mu" style="font-size:12px;margin-top:6px">Jenis PTK</div>${chips(hitung(induk, x => x.jenis_ptk))}</div>
+    ${g.length ? '<div style="margin-bottom:10px"><input id="sk_q" type="search" placeholder="Cari nama / jabatan / mapel…"></div><div id="sk_gt"></div>' : '<div class="empty">Belum ada data guru untuk sekolah ini.</div>'}</div>
+  <p class="mu" style="font-size:11px">Data bersumber dari Dapodik dan Data Disdik, hanya untuk dilihat. ${stamp(t)}</p>`;
+  const gambarRb = () => {
+    const ta = $('#sk_ta') ? $('#sk_ta').value : '';
+    const list = rb.filter(x => x.tahun_ajaran === ta).sort((a, b) => String(a.tingkat).localeCompare(String(b.tingkat), 'id', { numeric: true }) || String(a.nama_rombel).localeCompare(String(b.nama_rombel), 'id', { numeric: true }));
+    $('#sk_rb').innerHTML = list.length ? `<div class="tw"><table><thead><tr><th>No</th><th>Nama Rombel</th><th>Tingkat / Kelas</th><th>Jumlah Siswa</th></tr></thead><tbody>
+      ${list.map((x, i) => `<tr><td>${i + 1}</td><td>${gv(x.nama_rombel)}</td><td>${gv(x.tingkat)}</td><td>${gv(x.jumlah_siswa)}</td></tr>`).join('')}
+      <tr><td></td><td colspan="2"><b>Total</b></td><td><b>${list.reduce((a, x) => a + num(x.jumlah_siswa), 0)}</b></td></tr></tbody></table></div>` : '<div class="empty">Belum ada data rombel.</div>';
+  };
+  if ($('#sk_ta')) $('#sk_ta').onchange = gambarRb;
+  gambarRb();
+  const urut = g.slice().sort((a, b) => (a.status_tugas === 'Non Induk') - (b.status_tugas === 'Non Induk') || (b.jenis_ptk === 'Kepala Sekolah') - (a.jenis_ptk === 'Kepala Sekolah') || String(a.nama).localeCompare(String(b.nama)));
+  const gambarG = () => {
+    const q = ($('#sk_q').value || '').toLowerCase();
+    const list = urut.filter(x => !q || (x.nama + ' ' + x.mapel + ' ' + x.jabatan_ptk).toLowerCase().includes(q));
+    $('#sk_gt').innerHTML = list.length ? `<div class="tw" style="max-height:460px"><table><thead><tr><th>No</th><th>Nama</th><th>Jenis PTK / Jabatan</th><th>Status</th><th>Mapel · Jam</th><th>Tugas</th></tr></thead><tbody>
+      ${list.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.nama)}</b></td><td>${gv(x.jenis_ptk)}${x.jabatan_ptk ? '<br><span class="mu">' + esc(x.jabatan_ptk) + '</span>' : ''}</td><td>${gv(x.status)}</td>
+        <td>${x.mapel ? esc(x.mapel) : '<span class="mu">–</span>'}${x.jam_mengajar ? ' · ' + esc(x.jam_mengajar) + ' jam' : ''}</td>
+        <td><span class="badge${x.status_tugas === 'Non Induk' ? ' wr' : ''}">${esc(x.status_tugas || 'Induk')}</span>${x.jabatan_kepsek === 'Ya' ? ' <span class="badge ok">Kepsek</span>' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Tidak ada yang cocok.</div>';
+  };
+  if ($('#sk_q')) { $('#sk_q').oninput = gambarG; gambarG(); }
+}
+async function pageGuruSekolah(force) {
+  $('#ttl').textContent = 'Data Sekolah';
+  if (force || !cget('guruSekolah')) $('#view').innerHTML = '<div class="card mu">Memuat data sekolah…</div>';
+  await cached('sekolah', 'guruSekolah', 30 * 60000, paintSekolah, force);
+}
+
 /* Permohonan Mutasi: ajukan + unggah berkas, pantau status, tarik kembali selama masih "Diusulkan" */
 function paintMutasi(r, t) {
   const defs = r.berkas_def || [];
@@ -370,7 +450,7 @@ function pageGuruPassword() {
 
 
 /* ---------- rute & mulai ---------- */
-const PAGES = { biodata: pagePortalGuru, mutasi: pageGuruMutasi, password: pageGuruPassword };
+const PAGES = { biodata: pagePortalGuru, sekolah: pageGuruSekolah, mutasi: pageGuruMutasi, password: pageGuruPassword };
 async function route(force) {
   if (!S.user) return;
   let id = location.hash.replace('#/', '');
