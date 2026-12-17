@@ -10,7 +10,7 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&a
 
 const ROLE = { superadmin: 'Super Admin', admin_dinas: 'Admin Dinas', pimpinan: 'Pimpinan', guru: 'Guru', sekolah: 'Sekolah', admin_pembinaan: 'Admin Pembinaan', admin_mediasi: 'Admin Mediasi', admin_mutasi: 'Admin Mutasi' };
 const RO = () => !!S.user && S.user.role === 'pimpinan';   // Pimpinan: hanya lihat
-const READ_OK = new Set(['bootstrap','login','logout','changePassword','requestOtp','resetPassword','list','listSK','refs','analisis','userStats','listPeriode','listPengawas','listWilayah','listRiwayatGuru','getPenandatangan','pdList','pdFile','mdList','mdFile','mdDetail','mdFotoFile','cari']);
+const READ_OK = new Set(['bootstrap','login','logout','changePassword','requestOtp','resetPassword','list','listSK','refs','analisis','userStats','listPeriode','listPengawas','listWilayah','listRiwayatGuru','getPenandatangan','mutasiBerkasList','mutasiBerkasFile','pdList','pdFile','mdList','mdFile','mdDetail','mdFotoFile','cari']);
 const isAdm = () => !!S.user && ['superadmin', 'admin_dinas'].includes(S.user.role);
 const COL = { TK: '#f79009', SD: '#1b5fc4', SMP: '#12805c' };
 const MENU = [
@@ -327,6 +327,7 @@ function authReset(un, info) {
 async function doLogout(expired) {
   if (!expired && S.token) { try { await api('logout'); } catch (e) {} }
   sessionStorage.removeItem('tk'); sessionStorage.removeItem('pdtk'); sessionStorage.removeItem('pdus');
+  Object.keys(sessionStorage).filter(k => k.indexOf('gr_') === 0).forEach(k => sessionStorage.removeItem(k));   // cache Modul Guru
   clearCache();
   if (MAP) { MAP.remove(); MAP = null; }
   document.body.classList.remove('nav-open');
@@ -2117,6 +2118,7 @@ function drawTable() {
       a += `<button class="btn sm sec" data-a="pernyataan" data-id="${esc(r.id)}">Pernyataan Gagal</button> `;
       a += `<button class="btn sm" data-a="pelimpahan" data-id="${esc(r.id)}">Pelimpahan</button> `;
     }
+    if (V.id === 'mutasi') a += `<button class="btn sm" data-a="berkas" data-id="${esc(r.id)}">Berkas</button> `;
     if (V.id === 'pendaftaran' && r.status === 'Menunggu' && !RO()) a += `<button class="btn sm" data-a="ok" data-id="${esc(r.id)}">Setujui</button> <button class="btn sm sec" data-a="no" data-id="${esc(r.id)}">Tolak</button> `;
     if (can('update')) a += `<button class="btn sm sec" data-a="edit" data-id="${esc(r.id)}">Ubah</button> `;
     if (can('delete')) a += `<button class="btn sm dan" data-a="del" data-id="${esc(r.id)}">Hapus</button>`;
@@ -2128,6 +2130,28 @@ function drawTable() {
     : '<div class="empty">Belum ada data.</div>';
 }
 
+/* Berkas persyaratan mutasi yang diunggah guru (lembar "Syarat-syarat": Ada / Tidak Ada) */
+async function openBerkasMutasi(rec) {
+  const r = await api('mutasiBerkasList', { mutasi_id: rec.id });
+  const by = {}; r.files.forEach(f => { by[f.kode] = f; });
+  const ada = r.defs.filter(d => by[d.k]).length;
+  const m = modal('Berkas Persyaratan — ' + (rec.nama || ''), `<p class="mu" style="margin-top:0">Terunggah <b>${ada}</b> dari ${r.defs.length} syarat.</p>
+    <div class="tw"><table><thead><tr><th>NO</th><th>Syarat-syarat</th><th>Ada</th><th>Tidak Ada</th><th></th></tr></thead><tbody>${r.defs.map((d, i) => `<tr><td>${i + 1}.</td><td style="min-width:200px">${esc(d.l)}</td>
+      <td style="text-align:center">${by[d.k] ? '✔' : ''}</td><td style="text-align:center">${by[d.k] ? '' : '✔'}</td>
+      <td class="act">${by[d.k] ? `<button type="button" class="btn sm sec" data-fid="${esc(by[d.k].id)}">Lihat</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`, async () => {}, { ok: 'Tutup', cancel: 'Tutup' });
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-fid]'); if (!b) return;
+    e.preventDefault();
+    const w = window.open('', '_blank');
+    try {
+      const f = await api('mutasiBerkasFile', { id: b.dataset.fid });
+      const bin = atob(f.b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([u8], { type: f.mime }));
+      if (w) w.location = url; else window.open(url, '_blank');
+    } catch (er) { if (w) w.close(); toast(er.message, 'er'); }
+  });
+}
 async function onTblClick(e) {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
@@ -2148,6 +2172,7 @@ async function onTblClick(e) {
   const rec = V.rows.find(r => r.id === b.dataset.id);
   try {
     if (a === 'view') return openView(rec);
+    if (a === 'berkas') return openBerkasMutasi(rec);
   if (a === 'guru-sekolah') {
     const npsn = b.dataset.npsn;
     const nama = refName(npsn);
