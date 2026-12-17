@@ -1,9 +1,9 @@
 // Service Worker PWA DIKO
 // SETIAP RILIS: ubah VERSION di bawah (samakan dengan APP_VER di index.html).
 // Browser membandingkan isi sw.js; begitu berubah, versi baru langsung dipasang.
-const VERSION = '1.92.25 - Versi 7.1';
+const VERSION = '1.92.25 - Versi 15';
 const CACHE_NAME = 'diko-' + VERSION;
-const CORE = ['./', './index.html', './config.js', './app.js', './manifest.json', './diko.jpg', './icon-192.png', './icon-512.png'];
+const CORE = ['./', './index.html', './config.js', './app.js', './guru.html', './manifest.json', './diko.jpg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
