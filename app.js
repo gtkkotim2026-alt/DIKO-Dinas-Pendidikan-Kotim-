@@ -350,12 +350,20 @@ function goMediasi(r, keep) {
   sessionStorage.setItem('pdrf', JSON.stringify(r.refs || []));
   if (keep) location.href = 'mediasi.html'; else location.replace('mediasi.html');
 }
+/* Modul Mutasi: halaman terpisah (mutasi.html), sesi dibawa lewat sessionStorage seperti modul Pembinaan */
+function goMutasi(r, keep) {
+  sessionStorage.setItem('pdtk', S.token || r.token || '');
+  sessionStorage.setItem('pdus', JSON.stringify(r.user || {}));
+  sessionStorage.setItem('pdrf', JSON.stringify(r.refs || []));
+  if (keep) location.href = 'mutasi.html'; else location.replace('mutasi.html');
+}
 /* Modul Guru: halaman terpisah (guru.html). Token sudah ada di sessionStorage 'tk'; guru.html memuat sendiri datanya. */
 function goGuru() { location.replace('guru.html'); }
 function init(r) {
   if (r.user && r.user.role === 'guru') { goGuru(); return; }
   if (r.user && r.user.role === 'admin_pembinaan') { goPembinaan(r); return; }
   if (r.user && r.user.role === 'admin_mediasi') { goMediasi(r); return; }
+  if (r.user && r.user.role === 'admin_mutasi') { goMutasi(r); return; }
   S.user = r.user; S.schema = r.schema; S.refs = r.refs;
   $('#root').innerHTML = `<div class="app"><aside id="side">
     <div class="brand">
@@ -415,7 +423,7 @@ async function route() {
     else if (id === 'disiplin') await pagePembinaan();
     else if (id === 'mediasi' && S.user.role !== 'guru') await pageMediasi();
     else if (id === 'modul_mediasi') { goMediasi({ token: S.token, user: S.user, refs: S.refs }, true); return; }
-    else if (id === 'modul_mutasi') await pageEntity('mutasi');
+    else if (id === 'modul_mutasi') { goMutasi({ token: S.token, user: S.user, refs: S.refs }, true); return; }
     else if (id === 'portal_sekolah') await pagePortalSekolah();
     else if (id === 'lokasi') await pageLokasi();
     else if (id === 'kebutuhan') await pageKebutuhan(); else if (id === 'statistik_user') await pageStatistikUser(); else if (id === 'periode_kepsek') await pagePeriodeKepsek(); else if (id === 'pengawas') await pagePengawas(); else if (id === 'penandatangan') await pagePenandatangan(); else if (id.startsWith('wilayah_binaan')) await pageWilayahBinaan(id); else if (id === 'riwayat_guru') await pageRiwayatGuru(); else if (id === 'sinkron_dapodik') await pageSinkronDapodik(); else if (id === 'update_data') await pageUpdateData();
