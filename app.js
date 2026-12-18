@@ -390,7 +390,7 @@ function init(r) {
   const role = S.user.role;
   const menus = new Set(S.user.menus || []);   // dari server (matriks akses di Code.gs)
   if (menus.has('wilayah_binaan')) { menus.add('wilayah_binaan_sd'); menus.add('wilayah_binaan_paud'); }   // SD & PAUD/PNF ikut hak akses yang sama dengan Wilayah Binaan (SMP), walau Code.gs belum diperbarui
-  if (UPD_IDS.some(k => S.schema[k])) menus.add('update_data');   // menu update manual: tampil bila peran punya akses data guru/pegawai
+  if (role !== 'admin_mutasi' && UPD_IDS.some(k => S.schema[k])) menus.add('update_data');   // menu update manual: tampil bila peran punya akses data guru/pegawai
   if (RO()) { menus.delete('sinkron_dapodik'); menus.delete('update_data'); }
   const allowed = id => menus.has(id);
   const link = i => `<a href="#/${i.id}" data-id="${i.id}"><span class="nav-ico">${i.ico || '•'}</span><span class="nav-label">${esc(i.t)}</span></a>`;
@@ -2119,6 +2119,7 @@ function drawTable() {
       a += `<button class="btn sm" data-a="pelimpahan" data-id="${esc(r.id)}">Pelimpahan</button> `;
     }
     if (V.id === 'mutasi') a += `<button class="btn sm" data-a="berkas" data-id="${esc(r.id)}">Berkas</button> `;
+    if (V.id === 'mutasi' && can('update')) a += `<button class="btn sm" data-a="proses" data-id="${esc(r.id)}">Proses</button> `;
     if (V.id === 'pendaftaran' && r.status === 'Menunggu' && !RO()) a += `<button class="btn sm" data-a="ok" data-id="${esc(r.id)}">Setujui</button> <button class="btn sm sec" data-a="no" data-id="${esc(r.id)}">Tolak</button> `;
     if (can('update')) a += `<button class="btn sm sec" data-a="edit" data-id="${esc(r.id)}">Ubah</button> `;
     if (can('delete')) a += `<button class="btn sm dan" data-a="del" data-id="${esc(r.id)}">Hapus</button>`;
@@ -2152,6 +2153,24 @@ async function openBerkasMutasi(rec) {
     } catch (er) { if (w) w.close(); toast(er.message, 'er'); }
   });
 }
+/* Verifikasi / ubah status permohonan mutasi (Admin Mutasi, Admin Dinas, Super Admin) */
+function openProsesMutasi(rec) {
+  const f = k => (V.ent.fields.find(x => x.k === k) || {});
+  const st = f('status').o || [];
+  const m = modal('Proses Mutasi — ' + (rec.nama || ''), `
+    <p class="mu" style="margin-top:0">${esc(refName(rec.npsn_asal) || rec.npsn_asal || '–')} → <b>${esc(refName(rec.npsn_tujuan) || rec.npsn_tujuan || '–')}</b> · ${esc(rec.jenis || '')}</p>
+    <div class="fg">
+      <div class="full"><label>Status</label><select id="pm_st">${st.map(o => `<option${o === rec.status ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+      <div class="full"><label>No. SK Mutasi (isi bila sudah terbit)</label><input id="pm_sk" value="${esc(rec.no_sk || '')}"></div>
+    </div>
+    <p class="mu">Alur: Diusulkan → Diverifikasi (berkas &amp; data guru sudah dicocokkan) → Disetujui → Selesai (SK terbit). Pemohon akan melihat status terbaru di Modul Guru. Lengkapi SK di menu <a href="#/sk_mutasi">SK Mutasi</a>.</p>`,
+    async mm => {
+      await api('save', { entity: 'mutasi', data: { id: rec.id, status: $('#pm_st', mm).value, no_sk: $('#pm_sk', mm).value.trim() } });
+      clearCache(); toast('Status mutasi diperbarui', 'ok');
+      await V.reload();
+    }, { ok: 'Simpan' });
+  return m;
+}
 async function onTblClick(e) {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
@@ -2173,6 +2192,7 @@ async function onTblClick(e) {
   try {
     if (a === 'view') return openView(rec);
     if (a === 'berkas') return openBerkasMutasi(rec);
+    if (a === 'proses') return openProsesMutasi(rec);
   if (a === 'guru-sekolah') {
     const npsn = b.dataset.npsn;
     const nama = refName(npsn);
