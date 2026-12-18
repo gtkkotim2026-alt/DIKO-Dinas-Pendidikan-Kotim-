@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1a56db">
+<title>Modul Mutasi – Dinas Pendidikan Kotim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+:root{--ink:#0f172a;--mu:#64748b;--ac:#1d4ed8;--ln:#dbe4f3;--gd:#f5b82e}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,#f3f7ff,#e2ecff);display:flex;min-height:100vh}
+aside{width:272px;flex-shrink:0;background:linear-gradient(180deg,#0b3aa8,#0a2a7a 55%,#071d57);color:#dbe7ff;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;gap:12px;align-items:center;padding:22px 18px 14px}.brand img{width:54px;max-height:64px;object-fit:contain}
+.bn{font-size:30px;font-weight:800;color:#fff;line-height:1}.bs{font-weight:700;color:#fff;font-size:15px;margin-top:2px}.bd{font-size:11px;color:#a9c0f0;line-height:1.3;margin-top:3px}
+nav{padding:8px 14px;flex:1}nav a{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;color:#dbe7ff;text-decoration:none;font-weight:500;margin-bottom:3px}
+nav a i{font-style:normal;width:20px;text-align:center;font-weight:700;color:#8fb2ff}nav a .ic{width:26px;text-align:center;font-size:16px}
+nav a:hover{background:rgba(255,255,255,.09)}nav a.on{background:linear-gradient(90deg,#1d6bff,#3b86ff);color:#fff;box-shadow:0 6px 16px #0a3dc366}nav a.on i{color:#fff}
+.tag{padding:22px 20px 26px;font:italic 14px/1.4 Georgia,serif;color:#e6efff;background:linear-gradient(200deg,transparent 55%,rgba(245,184,46,.3))}.tag i{display:block;height:3px;width:130px;margin-top:10px;border-radius:3px;background:linear-gradient(90deg,var(--gd),transparent)}
+.wrap{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 28px;background:linear-gradient(90deg,#fff 40%,#e3edff)}
+.org{display:flex;gap:12px;align-items:center;line-height:1.25}.org img{height:52px}.org b{display:block;font-size:16px}
+#usr{position:relative}.um{display:flex;gap:10px;align-items:center;cursor:pointer;padding-left:18px;border-left:1.5px solid #1e293b33}.um b{display:block;font-size:14px;line-height:1.2}.um small{color:var(--mu);font-size:12px}
+.av{width:42px;height:42px;border-radius:50%;object-fit:cover;background:linear-gradient(135deg,#1d4ed8,#4b92ff);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;flex-shrink:0}
+.mm{display:none;position:absolute;right:0;top:calc(100% + 8px);background:#fff;border:1px solid var(--ln);border-radius:12px;box-shadow:0 12px 30px #0f172a22;min-width:200px;padding:6px;z-index:20}.mm.on{display:block}.mm a{display:block;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:500}.mm a:hover{background:#eef4ff}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:16px;overflow:hidden;min-height:120px;padding:0 28px;color:#fff;background:linear-gradient(100deg,#0a2f8f,#1747c4 55%,#2a6df0)}
+.hl{display:flex;gap:16px;align-items:center}.hi{width:62px;height:62px;border-radius:16px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:30px;flex-shrink:0}
+.hero h1{margin:0;font-size:30px;font-weight:800;line-height:1.15}.bc{font-size:13px;color:#cfe0ff}.bc a{color:#cfe0ff;text-decoration:none}
+.hr{display:flex;align-items:flex-end;align-self:stretch;gap:20px}.hr i{align-self:center;font:italic 18px/1.35 Georgia,serif;text-align:center;color:#eaf1ff;padding-bottom:8px;border-bottom:3px solid var(--gd)}.hr img{height:120px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 35%);mask-image:linear-gradient(90deg,transparent,#000 35%)}
+main{flex:1;padding:22px 28px}footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding:16px 28px;background:linear-gradient(90deg,#0a2f8f,#082270);color:#e6efff;font-size:13px}footer i{font:italic 15px Georgia,serif}
+.sub{color:var(--mu);margin:0 0 16px}.grid{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:20px;align-items:start}.one{max-width:760px}
+.card{background:#fff;border:1px solid var(--ln);border-radius:18px;padding:0 20px 20px;overflow:hidden;overflow:clip;box-shadow:0 8px 24px #1d4ed814}
+.card>h2:first-child{margin:0 -20px 16px;padding:15px 20px;background:linear-gradient(90deg,#0a2f8f,#1d4ed8);color:#fff;font-size:17px}.card:not(:has(>h2:first-child)){padding-top:20px}.card h2{margin:0 0 12px;font-size:15px}
+label{display:block;font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:10px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;font:inherit;font-weight:400;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:var(--ac)}textarea{resize:vertical}.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 18px;background:linear-gradient(90deg,#0a6cff,#0a3dc3);color:#fff;cursor:pointer;box-shadow:0 4px 12px #0a3dc333}
+button.ghost{background:#eaf1ff;color:var(--ac);padding:6px 12px;font-size:12px;box-shadow:none}button.red{background:#fee2e2;color:#b91c1c}.act{display:flex;gap:8px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--ln)}.row:last-child{border:0}.row small{display:block;color:var(--mu)}.row div:last-child{display:flex;gap:6px;flex-shrink:0}
+.b{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:700;background:#e2e8f0}.s1{background:#fef3c7;color:#92400e}.s2{background:#ffedd5;color:#9a3412}.s3{background:#fee2e2;color:#b91c1c}
+.empty{color:var(--mu);padding:14px 0}.chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 14px}.chips code{background:#eef2ff;color:#3730a3;padding:2px 7px;border-radius:6px;font-size:12px}.qa{border-left:3px solid var(--ac);padding-left:10px;margin-bottom:6px}
+.ov{position:fixed;inset:0;background:#0b1b3a99;display:grid;place-items:center;z-index:60}.ov[hidden]{display:none}
+#print{display:none}
+#pv{position:fixed;inset:0;z-index:50;background:#cbd5e1;display:flex;flex-direction:column}#pv[hidden]{display:none}
+.pvh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid var(--ln)}
+#pvb{flex:1;overflow:auto;padding:16px}.paper{background:#fff;max-width:794px;margin:0 auto;padding:40px 48px;box-shadow:0 2px 10px #0003;font:12pt 'Times New Roman',serif;color:#000}
+.paper .kop{text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:18px;line-height:1.35}.paper .kop .big{font-size:16pt}.paper .body{white-space:pre-wrap;line-height:1.55;text-align:justify}.paper .c{text-align:center;text-decoration:underline;margin:0 0 14px}.paper .ttd{display:flex;justify-content:flex-end;margin-top:26px}.paper .sig{display:grid;grid-template-columns:1fr 1fr;gap:26px 40px;margin-top:26px;text-align:center}.paper .mt{display:inline-block;border:1px solid #000;padding:2px 8px;font-size:9pt;margin:6px 0}
+@media print{body>*:not(#print){display:none!important}#print{display:block;font:12pt 'Times New Roman',serif;color:#000}@page{size:A4;margin:18mm 20mm}
+.kop{text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:18px;line-height:1.35}.kop .big{font-size:16pt}
+.body{white-space:pre-wrap;line-height:1.55;text-align:justify}.c{text-align:center;text-decoration:underline;margin:0 0 14px}
+.ttd{display:flex;justify-content:flex-end;margin-top:26px;break-inside:avoid}.sig{display:grid;grid-template-columns:1fr 1fr;gap:26px 40px;margin-top:26px;text-align:center;break-inside:avoid}.mt{display:inline-block;border:1px solid #000;padding:2px 8px;font-size:9pt;margin:6px 0}}
+.tw{overflow:auto}.dt{width:100%;border-collapse:collapse;min-width:900px;font-size:13px}.dt th{background:#eaf1ff;color:#1e3a8a;text-align:left;padding:11px 12px;font-size:12px;white-space:nowrap}.dt td{padding:11px 12px;border-bottom:1px solid var(--ln);vertical-align:middle}.dt tr:last-child td{border:0}.dt td.n{width:44px;color:var(--mu)}.dt small{display:block;color:var(--mu)}.dt .dc{display:flex;flex-direction:column;gap:5px;align-items:flex-start}.dt .dc div{display:flex;gap:5px;align-items:center}.dt button{padding:6px 12px;font-size:12px}.dt button[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+button[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.mu{color:var(--mu)}.rq{color:#dc2626}
+.top{position:sticky;top:0;z-index:30}.tl{display:flex;align-items:center;gap:12px;min-width:0}
+.sbt{display:inline-grid;place-items:center;width:42px;height:42px;padding:0;font-size:20px;flex-shrink:0;border-radius:12px;background:#eaf1ff;color:var(--ac);box-shadow:none}
+.sbt:hover{background:#dbe8ff}
+aside{transition:width .25s ease,transform .25s ease;z-index:40;overflow-x:hidden}
+.nh{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7fa2e8;padding:14px 12px 4px}
+.bk{display:none}
+.sbx{display:none}
+.stack{display:flex;flex-direction:column;gap:20px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.one{max-width:1000px}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:2px 16px}
+.fg>.full,.full{grid-column:1/-1}
+.fg label{margin-bottom:12px}
+.fs{grid-column:1/-1;margin:8px 0 10px!important;padding:7px 12px;border-left:4px solid var(--ac);background:#eef4ff;border-radius:0 10px 10px 0;font-size:13px!important;color:#1e3a8a}
+.fa{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px -20px -20px;padding:12px 20px;background:#f8fbfff2;border-top:1px solid var(--ln)}
+.eb{background:#fef3c7;color:#92400e;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:13px}
+.inf{background:#f1f6ff;border:1px solid var(--ln);border-radius:12px;padding:10px 14px;margin-bottom:12px}.inf small{display:block;color:var(--mu)}
+.pb3{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin-bottom:6px}
+.pbox{background:#f8fafc;border:1px solid var(--ln);border-radius:12px;padding:12px}.pbox>b{display:block;margin-bottom:8px;color:#1e3a8a}
+.fbx{background:#f8fafc;border:1px dashed #94a3b8;border-radius:12px;padding:12px;margin-bottom:12px}.fbx small{display:block;color:var(--mu);margin:2px 0 8px}
+.fth{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.ft{position:relative}.ft img{width:72px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--ln);display:block}
+.ft button{position:absolute;top:-8px;right:-8px;padding:0;width:24px;height:24px;min-height:0;border-radius:50%;line-height:1;font-size:14px}
+.lh{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}.lh input{max-width:360px;margin:0}
+.lt{width:100%;border-collapse:collapse;font-size:13px}
+.lt th{background:#eaf1ff;color:#1e3a8a;text-align:left;padding:11px 12px;font-size:12px;white-space:nowrap}
+.lt td{padding:11px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
+.lt tr:last-child td{border-bottom:0}.lt td.n{width:44px;color:var(--mu)}
+.lt td small{display:block;color:var(--mu)}
+.lt td{word-break:break-word}.lt th:nth-child(1){width:44px}.lt tr.rowed td{background:#fffbeb}
+.lt td.ac{white-space:nowrap}.lt td.ac button{margin:0 4px 4px 0;padding:6px 12px;font-size:12px}
+.lt.dt{min-width:900px}
+.pgn{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;color:var(--mu);font-size:12px}.pgn button{padding:6px 12px;font-size:12px}
+@media(min-width:861px){
+body.sbc aside{width:76px}
+body.sbc .brand{padding:18px 10px 10px;justify-content:center}
+body.sbc .brand>div,body.sbc .tag,body.sbc .nh,body.sbc nav a .tx,body.sbc nav a i{display:none}
+body.sbc .brand img{width:44px}body.sbc nav{padding:8px 10px}
+body.sbc nav a{justify-content:center;padding:11px 0}
+}
+@media(max-width:860px){
+body{display:block}
+.sbx{display:grid;position:absolute;top:12px;right:12px;width:40px;height:40px;min-height:0;place-items:center;padding:0;border-radius:12px;background:#ffffff26;color:#fff;box-shadow:none;font-size:18px;z-index:2}
+.brand{padding-right:60px}
+aside{position:fixed;left:0;top:0;bottom:0;width:min(290px,84vw);height:100%;max-height:100dvh;transform:translateX(-104%)}
+body.sbo aside{transform:none;box-shadow:0 0 40px #0009}
+body.sbo .bk{display:block;position:fixed;inset:0;background:#0b1b3a99;z-index:35}
+body.sbo{overflow:hidden}
+.top{padding:10px 14px;gap:8px}.org img{height:38px}.org b{font-size:13px}.org b+b{display:none}
+.um{padding-left:10px}.um small{display:none}.um b{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero{min-height:78px;padding:0 14px}.hero h1{font-size:20px}.hi{width:44px;height:44px;font-size:22px;border-radius:12px}.hr{display:none}.bc{font-size:12px}
+main{padding:14px}footer{padding:14px;font-size:12px}
+.card{padding:0 14px 14px}.card>h2:first-child{margin:0 -14px 14px;padding:13px 14px;font-size:16px}
+.fa{margin:8px -14px -14px;padding:10px 14px}.fa button{flex:1}
+.fg,.g2,.r2{grid-template-columns:1fr}
+input,select,textarea{font-size:16px}button{min-height:44px}
+.lt button,.pgn button{min-height:40px}
+.lt thead{display:none}.lt,.lt tbody,.lt tr,.lt td{display:block;width:100%}
+.lt.dt{min-width:0}
+.lt tr{border:1px solid var(--ln);border-radius:14px;margin:0 0 12px;padding:6px 12px;background:#fff}
+.lt tr:last-child td,.lt td{border:0}
+.lt td{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:7px 0;text-align:right}
+.lt td::before{content:attr(data-l);font-weight:700;color:#1e3a8a;text-align:left;flex-shrink:0;font-size:12px}
+.lt td.n{width:100%;color:#1e3a8a;font-weight:700}
+.lt td.ac{flex-wrap:wrap;justify-content:flex-end;white-space:normal;border-top:1px dashed var(--ln);margin-top:4px;padding-top:10px}
+.lt td.ac::before{display:none}
+.lt td>div,.lt td .dc{align-items:flex-end}
+.pvh{padding:8px 10px}.paper{padding:20px 16px}
+.lh input{max-width:none}
+}
+/* ===== tambahan khusus Modul Mutasi ===== */
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.sc{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:12px 16px;box-shadow:0 6px 18px #1d4ed811}
+.sc small{display:block;color:var(--mu);font-size:12px;font-weight:600}.sc b{font-size:24px;font-weight:800;color:#1e3a8a;line-height:1.2}
+.sc.rd b{color:#b91c1c}.sc.am b{color:#b45309}.sc.gr b{color:#166534}
+.lh select{width:auto;margin:0;padding:9px 12px}
+.card.mdl{overflow:auto;width:min(800px,94vw);max-height:92vh}
+.mbd{padding-top:2px}.ov{padding:12px}
+.kv{display:grid;grid-template-columns:minmax(130px,200px) 1fr;gap:6px 14px;font-size:13px;margin:0 0 12px}.kv dt{color:var(--mu);font-weight:600}.kv dd{margin:0;word-break:break-word}
+.b.s-Diusulkan{background:#fef3c7;color:#92400e}.b.s-Diverifikasi{background:#dbeafe;color:#1e40af}.b.s-Disetujui{background:#dcfce7;color:#166534}.b.s-Ditolak{background:#fee2e2;color:#b91c1c}.b.s-Selesai{background:#e2e8f0;color:#334155}
+.b.s-Sesuai{background:#dcfce7;color:#166534}.b.s-Kurang{background:#fee2e2;color:#b91c1c}.b.s-Lebih{background:#fef3c7;color:#92400e}.b.s-KurangLebih{background:#ffedd5;color:#9a3412}.b.s-Rombelbelumdiisi{background:#e2e8f0;color:#475569}
+.neg{color:#b91c1c;font-weight:700}.pos{color:#b45309;font-weight:700}
+.pk{border:1px solid var(--ln);border-radius:12px;max-height:190px;overflow:auto;margin:6px 0 12px}.pk .row{padding:8px 12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:12px;z-index:90;box-shadow:0 8px 24px #0005}.toast.er{background:#b91c1c}
+.ck{display:flex;gap:8px;align-items:center;font-weight:600;color:#1e3a8a;margin:0}.ck input{width:auto;margin:0}
+.sec3{margin:14px 0 6px;font-weight:800;color:#1e3a8a}
+</style></head><body>
+<div class="bk" onclick="sbClose()"></div><aside><button class="sbx" type="button" onclick="sbClose()" aria-label="Tutup menu" title="Tutup menu">✕</button><div class="brand"><img id="lg1" alt=""><div><div class="bn">DIKO</div><div class="bs">Modul Mutasi</div><div class="bd">Dinas Pendidikan<br>Kab. Kotawaringin Timur</div></div></div><nav id="nav"></nav><div class="tag">Penempatan Guru<br>Tepat Sasaran,<br>Layanan Pendidikan Merata<i></i></div></aside>
+<div class="wrap"><header class="top"><div class="tl"><button class="sbt" id="sbt" type="button" onclick="sbToggle()" aria-label="Buka/tutup menu" title="Buka/tutup menu" aria-expanded="true">☰</button><div class="org"><img id="lg2" alt=""><div><b>Dinas Pendidikan</b><b>Kabupaten Kotawaringin Timur</b></div></div></div><div id="usr"></div></header>
+<section class="hero"><div class="hl"><span class="hi" id="hico"></span><div><h1 id="htl"></h1><div class="bc"><a href="#mutasi">🏠 Beranda</a> › <span id="hb"></span></div></div></div><div class="hr"><i>Mewujudkan Pendidikan<br>Berkualitas di Kotawaringin Timur</i><img id="lg3" alt=""></div></section>
+<main id="main"></main><footer><span>© <span id="yr"></span> Dinas Pendidikan Kabupaten Kotawaringin Timur &nbsp;|&nbsp; DIKO - Modul Mutasi</span><i>Berintegritas • Profesional • Melayani</i></footer></div>
+<datalist id="rf"></datalist>
+<script src="config.js"></script>
+<script>
+const C=window.APP_CONFIG||{},API_URL=C.API_URL;
+const $=s=>document.querySelector(s);
+const h=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROLE={superadmin:'Super Admin',admin_dinas:'Admin Dinas',admin_mutasi:'Admin Mutasi'};
+const M={user:null,tk:sessionStorage.getItem('pdtk')||sessionStorage.getItem('tk'),refs:[],schema:{}};
+try{M.user=JSON.parse(sessionStorage.getItem('pdus')||'null')}catch(e){}
+try{M.refs=JSON.parse(sessionStorage.getItem('pdrf')||'[]')}catch(e){}
+const d10=v=>String(v||'').slice(0,10);
+const sekNama=n=>(M.refs.find(x=>String(x.npsn).toUpperCase()===String(n||'').toUpperCase())||{}).nama||'';
+const refVal=n=>n?(n+' · '+(sekNama(n)||'')):'';
+const parseRef=v=>String(v||'').split(' · ')[0].trim().toUpperCase();
+const sekTxt=n=>n?(sekNama(n)||n):'–';
+
+async function api(action,p={}){
+  if(!API_URL||API_URL.includes('GANTI'))throw Error('API_URL belum diisi di config.js');
+  let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:M.tk,...p})})}catch(e){throw Error('Tidak dapat terhubung ke server DIKO.')}
+  const j=await r.json();
+  if(!j.ok){if(j.expired){['pdus','pdtk','pdrf','tk'].forEach(k=>sessionStorage.removeItem(k));location.replace('index.html')}throw Error(j.error||'Terjadi kesalahan')}
+  return j;
+}
+function toast(m,t){const d=document.createElement('div');d.className='toast '+(t||'');d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
+function b64(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)})}
+
+/* ===== modal ===== */
+function modal(title,body,o={}){
+  const ov=document.createElement('div');ov.className='ov';
+  ov.innerHTML=`<form class="card mdl" novalidate><h2>${h(title)}</h2><div class="mbd">${body}</div><div class="eb merr" hidden></div><div class="fa">${o.onOk?`<button type="submit">${h(o.ok||'Simpan')}</button>`:''}<button type="button" class="ghost" data-x>${o.onOk?'Batal':'Tutup'}</button></div></form>`;
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.querySelector('[data-x]').onclick=close;
+  ov.addEventListener('mousedown',e=>{if(e.target===ov&&!o.onOk)close()});
+  ov.querySelector('form').onsubmit=async e=>{
+    e.preventDefault();
+    const f=e.target;if(!f.checkValidity()){f.reportValidity();return}
+    const b=f.querySelector('button[type=submit]');if(!b)return;b.disabled=true;
+    try{await o.onOk(ov);close()}catch(er){const x=ov.querySelector('.merr');x.hidden=false;x.textContent=er.message;b.disabled=false}
+  };
+  return ov;
+}
+
+/* ===== menu samping ===== */
+const mob=()=>matchMedia('(max-width:860px)').matches;
+function sbSync(){const t=$('#sbt');if(t)t.setAttribute('aria-expanded',mob()?document.body.classList.contains('sbo'):!document.body.classList.contains('sbc'))}
+function sbToggle(){if(mob())document.body.classList.toggle('sbo');else{document.body.classList.toggle('sbc');try{localStorage.setItem('mt_sbc',document.body.classList.contains('sbc')?'1':'0')}catch(e){}}sbSync()}
+function sbClose(){document.body.classList.remove('sbo');sbSync()}
+try{if(localStorage.getItem('mt_sbc')==='1')document.body.classList.add('sbc')}catch(e){}
+addEventListener('resize',()=>{if(!mob())document.body.classList.remove('sbo');sbSync()});
+addEventListener('keydown',e=>{if(e.key==='Escape')sbClose()});
+document.addEventListener('click',e=>{if(mob()&&e.target.closest('#nav a'))sbClose();if(!e.target.closest('#usr')){const m=$('#mm');if(m)m.classList.remove('on')}});
+
+const PAGES={mutasi:['🔄','Permohonan Mutasi'],sk:['📄','SK Mutasi'],sekolah:['🏫','Data Sekolah'],guru:['👨‍🏫','Data Guru'],keb:['📋','Kebutuhan Guru']};
+const NG=[['Layanan Mutasi',['mutasi','sk']],['Data Rujukan',['sekolah','guru','keb']]];
+function navH(k){let n=0;return NG.map(([g,ks])=>`<div class="nh">${g}</div>`+ks.map(a=>{n++;return`<a href="#${a}" class="${a==k?'on':''}" title="${PAGES[a][1]}"><i>${n}</i><span class="ic">${PAGES[a][0]}</span><span class="tx">${PAGES[a][1]}</span></a>`}).join('')).join('')}
+function usrH(){
+  const u=M.user||{},ini=String(u.nama||'?').trim().charAt(0).toUpperCase();
+  const back=['superadmin','admin_dinas'].includes(u.role)?'<a onclick="location.href=\'index.html\'">← Kembali ke DIKO</a>':'';
+  $('#usr').innerHTML=`<div class="um" onclick="$('#mm').classList.toggle('on')"><span class="av">${h(ini)}</span><div><b>${h(u.nama||'')}</b><small>${h(ROLE[u.role]||u.role||'')}</small></div></div><div class="mm" id="mm">${back}<a onclick="ubahPw()">🔑 Ubah Password</a><a onclick="keluar()">⎋ Keluar</a></div>`;
+}
+async function keluar(){try{await api('logout')}catch(e){}['pdus','pdtk','pdrf','tk'].forEach(k=>sessionStorage.removeItem(k));location.replace('index.html')}
+function ubahPw(){
+  $('#mm').classList.remove('on');
+  modal('Ubah Password',`<div class="fg"><label class="full">Password lama<input id="p0" type="password" required></label><label>Password baru (min. 8)<input id="p1" type="password" minlength="8" required></label><label>Ulangi password baru<input id="p2" type="password" minlength="8" required></label></div>`,{onOk:async o=>{
+    if(o.querySelector('#p1').value!==o.querySelector('#p2').value)throw Error('Konfirmasi password tidak sama');
+    await api('changePassword',{oldPassword:o.querySelector('#p0').value,newPassword:o.querySelector('#p1').value});toast('Password diperbarui');
+  }});
+}
+
+/* ===== daftar generik: cari + filter + halaman ===== */
+const ST={},DATA={};
+function mountList(cfg){
+  const st=ST[cfg.key]||(ST[cfg.key]={q:'',f:{},p:1});
+  $('#main').innerHTML=`${cfg.top||''}<div class="card"><h2>${h(cfg.title)}</h2><div class="lh"><input id="q" type="search" placeholder="Cari…" value="${h(st.q)}">${(cfg.filters||[]).map(f=>`<select data-f="${f.k}"><option value="">Semua ${h(f.l)}</option>${f.opts.map(o=>`<option${st.f[f.k]===o?' selected':''}>${h(o)}</option>`).join('')}</select>`).join('')}<div class="act">${cfg.tools||''}</div></div>${cfg.note||''}<div id="lt"></div></div>`;
+  const draw=()=>{
+    const q=st.q.toLowerCase();
+    const rows=cfg.rows.filter(r=>(cfg.filters||[]).every(f=>!st.f[f.k]||f.get(r)===st.f[f.k])&&(!q||cfg.hay(r).toLowerCase().includes(q)));
+    const per=15,pages=Math.max(1,Math.ceil(rows.length/per));if(st.p>pages)st.p=pages;
+    const sl=rows.slice((st.p-1)*per,st.p*per);
+    $('#lt').innerHTML=rows.length?`<div class="tw"><table class="lt dt"><thead><tr><th>No</th>${cfg.cols.map(c=>`<th>${c[0]}</th>`).join('')}${cfg.act?'<th></th>':''}</tr></thead><tbody>${sl.map((r,i)=>`<tr><td class="n" data-l="No">${(st.p-1)*per+i+1}</td>${cfg.cols.map(c=>`<td data-l="${h(c[0])}">${c[1](r)}</td>`).join('')}${cfg.act?`<td class="ac">${cfg.act(r)}</td>`:''}</tr>`).join('')}</tbody></table></div><div class="pgn"><span>${rows.length} data</span><div class="act"><button class="ghost" data-pg="-1"${st.p<=1?' disabled':''}>‹</button><span>${st.p} / ${pages}</span><button class="ghost" data-pg="1"${st.p>=pages?' disabled':''}>›</button></div></div>`:'<div class="empty">Tidak ada data.</div>';
+  };
+  $('#q').oninput=e=>{st.q=e.target.value;st.p=1;draw()};
+  document.querySelectorAll('#main [data-f]').forEach(s=>s.onchange=()=>{st.f[s.dataset.f]=s.value;st.p=1;draw()});
+  $('#main').onclick=e=>{
+    const p=e.target.closest('[data-pg]');if(p){st.p+=Number(p.dataset.pg);draw();return}
+    const b=e.target.closest('[data-a]');if(b&&cfg.click)Promise.resolve(cfg.click(b.dataset.a,b.dataset.id,b)).catch(er=>toast(er.message,'er'));
+  };
+  draw();
+}
+const badge=(v)=>v?`<span class="b s-${h(String(v).replace(/[^A-Za-z]/g,''))}">${h(v)}</span>`:'–';
+const kvH=a=>`<dl class="kv">${a.map(([k,v])=>`<dt>${h(k)}</dt><dd>${v===''||v==null?'–':h(v)}</dd>`).join('')}</dl>`;
+const btn=(a,id,t,c)=>`<button class="${c||'ghost'}" data-a="${a}"${id!=null?` data-id="${h(id)}"`:''}>${t}</button>`;
+
+/* ===== halaman ===== */
+const PG={};
+
+/* --- Permohonan Mutasi --- */
+const MS=['Diusulkan','Diverifikasi','Disetujui','Ditolak','Selesai'];
+PG.mutasi=async my=>{
+  const r=await api('list',{entity:'mutasi'});if(my!==RT)return;
+  const rows=(r.rows||[]).slice().sort((a,b)=>String(b.dibuat_pada||'').localeCompare(String(a.dibuat_pada||'')));
+  DATA.mutasi=rows;
+  const cnt=s=>rows.filter(x=>x.status===s).length;
+  mountList({key:'mutasi',title:'Daftar Permohonan Mutasi',rows,
+    top:`<div class="sg"><div class="sc"><small>Semua</small><b>${rows.length}</b></div>${MS.map(s=>`<div class="sc ${s==='Diusulkan'?'am':s==='Ditolak'?'rd':s==='Disetujui'?'gr':''}"><small>${s}</small><b>${cnt(s)}</b></div>`).join('')}</div>`,
+    filters:[{k:'status',l:'Status',opts:MS,get:x=>x.status},{k:'jenis',l:'Jenis',opts:['Mutasi Masuk','Mutasi Keluar','Antar Sekolah'],get:x=>x.jenis}],
+    hay:x=>[x.nama,x.nip,x.nik,x.no_sk,x.jenis,sekNama(x.npsn_asal),sekNama(x.npsn_tujuan)].join(' '),
+    cols:[['Pemohon',x=>`<b>${h(x.nama)}</b><small>${h(x.nip||x.nik||'tanpa NIP')} · ${h(x.status_pegawai||'')}</small>`],
+      ['Sekolah Asal → Tujuan',x=>`${h(sekTxt(x.npsn_asal))}<small>→ ${h(sekTxt(x.npsn_tujuan))}</small>`],
+      ['Jenis',x=>h(x.jenis)],['Tgl Usul',x=>h(d10(x.tgl_usul)||'–')],['Status',x=>badge(x.status)],['No. SK',x=>h(x.no_sk||'–')]],
+    act:x=>btn('det',x.id,'Detail')+btn('berk',x.id,'Berkas')+btn('proses',x.id,'Proses','')+btn('edit',x.id,'Ubah')+btn('del',x.id,'Hapus','ghost red'),
+    tools:btn('add',null,'+ Tambah',''),
+    click:async(a,id)=>{
+      const rec=rows.find(x=>x.id===id);
+      if(a==='add')return formMutasi(null);
+      if(!rec)return;
+      if(a==='det')return detMutasi(rec);
+      if(a==='berk')return berkasMutasi(rec);
+      if(a==='proses')return prosesMutasi(rec);
+      if(a==='edit')return formMutasi(rec);
+      if(a==='del'&&confirm('Hapus permohonan mutasi '+rec.nama+'? Berkas persyaratan ikut terhapus.')){await api('remove',{entity:'mutasi',id:rec.id});toast('Data dihapus');render()}
+    }});
+};
+function detMutasi(x){
+  modal('Detail Mutasi — '+x.nama,kvH((M.schema.mutasi?M.schema.mutasi.fields:[]).map(f=>[f.l,f.t==='ref'?(x[f.k]?sekTxt(x[f.k])+' ('+x[f.k]+')':''):f.t==='date'?d10(x[f.k]):x[f.k]]).concat([['Dibuat oleh',x.dibuat_oleh],['Dibuat pada',x.dibuat_pada],['Diubah pada',x.diubah_pada]])));
+}
+async function berkasMutasi(rec){
+  const r=await api('mutasiBerkasList',{mutasi_id:rec.id}),by={};r.files.forEach(f=>by[f.kode]=f);
+  const ada=r.defs.filter(d=>by[d.k]).length;
+  const m=modal('Berkas Persyaratan — '+rec.nama,`<p class="mu" style="margin-top:0">Terunggah <b>${ada}</b> dari ${r.defs.length} syarat.</p><div class="tw"><table class="lt"><thead><tr><th>No</th><th>Syarat-syarat</th><th>Ada</th><th>Tidak Ada</th><th></th></tr></thead><tbody>${r.defs.map((d,i)=>`<tr><td class="n">${i+1}.</td><td style="min-width:200px">${h(d.l)}</td><td style="text-align:center">${by[d.k]?'✔':''}</td><td style="text-align:center">${by[d.k]?'':'✔'}</td><td class="ac">${by[d.k]?`<button type="button" class="ghost" data-fid="${h(by[d.k].id)}">Lihat</button>`:''}</td></tr>`).join('')}</tbody></table></div>`);
+  m.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-fid]');if(!b)return;e.preventDefault();
+    const w=window.open('','_blank');
+    try{const f=await api('mutasiBerkasFile',{id:b.dataset.fid});const bin=atob(f.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      const url=URL.createObjectURL(new Blob([u8],{type:f.mime}));if(w)w.location=url;else window.open(url,'_blank')}
+    catch(er){if(w)w.close();toast(er.message,'er')}
+  });
+}
+function prosesMutasi(rec){
+  modal('Proses Mutasi — '+rec.nama,`<div class="inf"><b>${h(sekTxt(rec.npsn_asal))}</b> → <b>${h(sekTxt(rec.npsn_tujuan))}</b><small>${h(rec.jenis||'')} · diusulkan ${h(d10(rec.tgl_usul)||'–')}</small>${rec.alasan?`<small>Alasan: ${h(rec.alasan)}</small>`:''}</div>
+    <div class="fg"><label class="full">Status<select id="pm_st">${MS.map(o=>`<option${o===rec.status?' selected':''}>${o}</option>`).join('')}</select></label>
+    <label class="full">No. SK Mutasi (isi bila sudah terbit)<input id="pm_sk" value="${h(rec.no_sk||'')}"></label></div>
+    <p class="mu">Alur: Diusulkan → Diverifikasi (berkas &amp; data guru sudah dicocokkan) → Disetujui → Selesai (SK terbit). Pemohon melihat status terbaru di Modul Guru. Setelah disetujui, input SK di menu <a href="#sk">SK Mutasi</a>.</p>`,
+    {onOk:async o=>{await api('save',{entity:'mutasi',data:{id:rec.id,status:o.querySelector('#pm_st').value,no_sk:o.querySelector('#pm_sk').value.trim()}});toast('Status mutasi diperbarui');render()}});
+}
+function fieldH(f,v){
+  const id='f_'+f.k,rq=f.r?' required':'',lb=h(f.l)+(f.r?' <span class="rq">*</span>':'');
+  if(f.t==='select')return`<label>${lb}<select id="${id}"${rq}>${f.r?'':'<option value=""></option>'}${f.o.map(o=>`<option${o===v?' selected':''}>${h(o)}</option>`).join('')}</select></label>`;
+  if(f.t==='textarea')return`<label class="full">${lb}<textarea id="${id}" rows="2"${rq}>${h(v)}</textarea></label>`;
+  if(f.t==='ref')return`<label>${lb}<input id="${id}" list="rf" placeholder="Ketik NPSN / nama sekolah" value="${h(refVal(v))}"${rq}></label>`;
+  return`<label>${lb}<input id="${id}" type="${f.t==='date'?'date':f.t==='number'?'number':'text'}" value="${h(f.t==='date'?d10(v):v)}"${rq}></label>`;
+}
+function formMutasi(rec){
+  const sc=M.schema.mutasi;if(!sc)throw Error('Skema Mutasi belum tersedia. Muat ulang halaman.');
+  const isNew=!rec,r=rec||{},pick=sc.pick||{};
+  const m=modal((isNew?'Tambah':'Ubah')+' Permohonan Mutasi',`${isNew?`<div class="fbx"><b>Cari guru / pegawai</b><small>Ketik nama atau NIP/NIK/NUPTK, lalu pilih untuk mengisi data otomatis.</small><div class="act"><input id="gq" placeholder="Nama / NIP…" style="margin:0"><button type="button" class="ghost" id="gcari">Cari</button></div><div id="gr"></div></div>`:''}<div class="fg">${sc.fields.map(f=>fieldH(f,isNew?(f.def||''):r[f.k])).join('')}</div>`,
+    {onOk:async o=>{
+      const data=isNew?{}:{id:r.id};
+      sc.fields.forEach(f=>{let v=o.querySelector('#f_'+f.k).value.trim();if(f.t==='ref')v=parseRef(v);data[f.k]=v});
+      await api('save',{entity:'mutasi',data});toast('Data tersimpan');render();
+    }});
+  if(isNew){
+    const cari=async()=>{
+      const q=m.querySelector('#gq').value.trim(),b=m.querySelector('#gr');if(q.length<2){b.innerHTML='<div class="empty">Ketik minimal 2 huruf.</div>';return}
+      b.innerHTML='<div class="empty">Mencari…</div>';
+      try{const rs=(await api('cari',{entity:'mutasi',q})).rows||[];
+        b.innerHTML=rs.length?`<div class="pk">${rs.map((x,i)=>`<div class="row"><div><b>${h(x.nama)}</b><small>${h(x.nip||x.nik||'tanpa NIP')} · ${h(x.jabatan||'')} · ${h(x.unit||'')}</small></div><div><button type="button" class="ghost" data-i="${i}">Pilih</button></div></div>`).join('')}</div>`:'<div class="empty">Tidak ditemukan. Isi manual di bawah.</div>';
+        b._rs=rs;
+      }catch(er){b.innerHTML=`<div class="eb">${h(er.message)}</div>`}
+    };
+    m.querySelector('#gcari').onclick=cari;
+    m.querySelector('#gq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cari()}};
+    m.querySelector('#gr').onclick=e=>{
+      const b=e.target.closest('[data-i]');if(!b)return;const x=m.querySelector('#gr')._rs[Number(b.dataset.i)];
+      Object.keys(pick).forEach(fk=>{const el=m.querySelector('#f_'+fk);if(!el)return;const val=x[pick[fk]]||'';if(val)el.value=sc.fields.find(f=>f.k===fk).t==='ref'?refVal(val):val});
+      m.querySelector('#gr').innerHTML=`<div class="empty" style="color:#166534">✔ Terisi dari database: <b>${h(x.nama)}</b></div>`;
+    };
+  }
+}
+
+/* --- SK Mutasi --- */
+PG.sk=async my=>{
+  const r=await api('listSK',{jenis:'sk_mutasi'});if(my!==RT)return;
+  const rows=r.rows||[];
+  mountList({key:'sk',title:'Daftar SK Mutasi',rows,
+    filters:[{k:'dok',l:'Dokumen',opts:['Ada','Belum Upload'],get:x=>x.file_name?'Ada':'Belum Upload'}],
+    hay:x=>[x.nama,x.no_sk,x.sekolah,x.pejabat].join(' '),
+    cols:[['Nama PTK',x=>`<b>${h(x.nama||'–')}</b>`],['Sekolah Tujuan',x=>h(x.sekolah||'–')],['Nomor SK',x=>h(x.no_sk||'–')],['Tanggal SK',x=>h(d10(x.tgl_sk)||'–')],['TMT',x=>h(d10(x.tmt)||'–')],
+      ['Dokumen',x=>`<span class="b ${x.file_name?'s-Disetujui':'s-Diusulkan'}">${x.file_name?'Dokumen Ada':'Belum Upload'}</span>`]],
+    act:x=>(x.file_name?btn('lihat',x.id,'Lihat SK'):btn('up',x.id,'Upload SK',''))+btn('edit',x.id,'Ubah')+btn('del',x.id,'Hapus','ghost red'),
+    tools:btn('add',null,'+ Input SK Baru',''),
+    click:async(a,id)=>{
+      const rec=rows.find(x=>x.id===id);
+      if(a==='add')return formSK(null);
+      if(!rec)return;
+      if(a==='lihat'){if(rec.file_url)window.open(rec.file_url,'_blank');else toast('Dokumen belum tersedia','er');return}
+      if(a==='up')return uploadSK(rec);
+      if(a==='edit')return formSK(rec);
+      if(a==='del'&&confirm('Hapus data SK ini?')){await api('deleteSK',{id:rec.id,jenis:'sk_mutasi'});toast('Data dihapus');render()}
+    }});
+};
+function pdfPick(cb){
+  const i=document.createElement('input');i.type='file';i.accept='.pdf,application/pdf';
+  i.onchange=()=>{const f=i.files[0];if(!f)return;if(f.size>1024*1024)return toast('File PDF maksimal 1 MB','er');cb(f)};i.click();
+}
+function uploadSK(rec){
+  pdfPick(async f=>{
+    if(!confirm('Unggah "'+f.name+'" ('+Math.round(f.size/1024)+' KB) untuk SK '+(rec.nama||'')+'?'))return;
+    try{await api('uploadSKFile',{id:rec.id,file_name:f.name,file_base64:await b64(f)});toast('Dokumen SK diunggah');render()}catch(er){toast(er.message,'er')}
+  });
+}
+async function formSK(rec){
+  const isNew=!rec,r=rec||{};let pj='';
+  if(isNew){try{pj=((await api('getPenandatangan')).data||{}).nama||''}catch(e){}}
+  const fileF='<label class="full">Dokumen SK (PDF, maks. 1 MB)'+(isNew?' — opsional, bisa diunggah nanti':' — kosongkan bila tidak diganti')+`<input id="sk_file" type="file" accept=".pdf,application/pdf">${r.file_name?`<small class="mu">Dokumen saat ini: ${h(r.file_name)}</small>`:''}</label>`;
+  const m=modal(isNew?'Input SK Mutasi':'Ubah SK Mutasi',`<div class="fg">
+    ${isNew?`<div class="full fbx"><b>Nama PTK</b><small>Cari dari Data Guru, lalu pilih.</small><div class="act"><input id="gq" placeholder="Nama / NIP…" style="margin:0"><button type="button" class="ghost" id="gcari">Cari</button></div><div id="gr"></div><input type="hidden" id="sk_ptk"><div id="skp" class="mu"></div></div>`:`<label class="full">Nama PTK (tidak dapat diubah)<input value="${h(r.nama||'')}" disabled></label>`}
+    <label>Sekolah Tujuan <span class="rq">*</span><input id="sk_sek" list="rf" placeholder="Ketik NPSN / nama sekolah" value="${h(refVal(r.sekolah_npsn))}" required></label>
+    ${isNew?`<label>Jenis Mutasi<select id="sk_jenis"><option>Antar sekolah dalam satu kecamatan</option><option>Antar kecamatan</option><option>Mutasi masuk</option><option>Mutasi keluar</option><option>Lainnya</option></select></label>
+    <label>Alasan Mutasi<select id="sk_alasan"><option>Permohonan sendiri</option><option>Kebutuhan organisasi</option><option>Pemerataan guru</option><option>Penataan tenaga pendidik</option><option>Mengikuti pasangan</option><option>Lainnya</option></select></label>`:''}
+    <label>Nomor SK <span class="rq">*</span><input id="sk_no" value="${h(r.no_sk||'')}" required></label>
+    <label>Tanggal SK <span class="rq">*</span><input id="sk_tgl" type="date" value="${h(d10(r.tgl_sk))}" required></label>
+    <label>TMT Mutasi <span class="rq">*</span><input id="sk_tmt" type="date" value="${h(d10(r.tmt))}" required></label>
+    <label class="full">Pejabat yang Menetapkan <span class="rq">*</span><input id="sk_pej" value="${h(r.pejabat||pj)}" required></label>
+    <label class="full">Keterangan<textarea id="sk_ket" rows="2">${h(r.keterangan||'')}</textarea></label>${fileF}</div>`,
+    {onOk:async o=>{
+      const q=s=>o.querySelector(s),npsn=parseRef(q('#sk_sek').value);
+      if(!M.refs.some(x=>String(x.npsn).toUpperCase()===npsn))throw Error('Sekolah tujuan tidak ditemukan. Pilih dari daftar.');
+      const f=q('#sk_file').files[0];if(f&&f.size>1024*1024)throw Error('File PDF maksimal 1 MB');
+      const data={no_sk:q('#sk_no').value.trim(),tgl_sk:q('#sk_tgl').value,tmt:q('#sk_tmt').value,pejabat:q('#sk_pej').value.trim(),sekolah:npsn};
+      if(isNew){
+        data.jenis='sk_mutasi';data.ptk_id=q('#sk_ptk').value;if(!data.ptk_id)throw Error('Pilih nama PTK terlebih dahulu');
+        data.sekolah_tujuan=npsn;data.jenis_mutasi=q('#sk_jenis').value;data.alasan=q('#sk_alasan').value;
+        data.keterangan=['Jenis: '+data.jenis_mutasi,'Alasan: '+data.alasan,q('#sk_ket').value.trim()].filter(Boolean).join(' · ');
+        if(f){data.file_name=f.name;data.file_base64=await b64(f)}
+        await api('saveSK',data);
+      }else{
+        data.id=r.id;data.jenis='sk_mutasi';data.keterangan=q('#sk_ket').value.trim();
+        if(f){data.file_name=f.name;data.file_base64=await b64(f)}
+        await api('updateSK',data);
+      }
+      toast('SK berhasil disimpan');render();
+    }});
+  if(isNew){
+    const cari=async()=>{
+      const q=m.querySelector('#gq').value.trim(),b=m.querySelector('#gr');if(q.length<2){b.innerHTML='<div class="empty">Ketik minimal 2 huruf.</div>';return}
+      b.innerHTML='<div class="empty">Mencari…</div>';
+      try{const rs=((await api('cari',{entity:'mutasi',q})).rows||[]).filter(x=>x.src==='Data Guru');
+        b.innerHTML=rs.length?`<div class="pk">${rs.map((x,i)=>`<div class="row"><div><b>${h(x.nama)}</b><small>${h(x.nip||x.nik||'tanpa NIP')} · ${h(x.unit||'')}</small></div><div><button type="button" class="ghost" data-i="${i}">Pilih</button></div></div>`).join('')}</div>`:'<div class="empty">Tidak ditemukan di Data Guru.</div>';
+        b._rs=rs;
+      }catch(er){b.innerHTML=`<div class="eb">${h(er.message)}</div>`}
+    };
+    m.querySelector('#gcari').onclick=cari;
+    m.querySelector('#gq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();cari()}};
+    m.querySelector('#gr').onclick=e=>{
+      const b=e.target.closest('[data-i]');if(!b)return;const x=m.querySelector('#gr')._rs[Number(b.dataset.i)];
+      m.querySelector('#sk_ptk').value=x.id;m.querySelector('#gr').innerHTML='';
+      m.querySelector('#skp').innerHTML=`✔ Dipilih: <b>${h(x.nama)}</b> (${h(x.nip||'tanpa NIP')}) — ${h(x.unit||'')}`;
+      if(x.npsn&&!m.querySelector('#sk_sek').value)m.querySelector('#sk_sek').placeholder='Sekolah asal: '+(x.unit||x.npsn);
+    };
+  }
+}
+
+/* --- Data Sekolah --- */
+PG.sekolah=async my=>{
+  const r=await api('list',{entity:'sekolah'});if(my!==RT)return;
+  const rows=(r.rows||[]).slice().sort((a,b)=>String(a.nama).localeCompare(String(b.nama)));
+  const jn=[...new Set(rows.map(x=>x.jenjang).filter(Boolean))].sort(),kc=[...new Set(rows.map(x=>x.kecamatan).filter(Boolean))].sort();
+  const ng=rows.filter(x=>x.status_sekolah==='Negeri').length;
+  mountList({key:'sekolah',title:'Data Sekolah',rows,
+    top:`<div class="sg"><div class="sc"><small>Total Sekolah</small><b>${rows.length}</b></div>${jn.map(j=>`<div class="sc"><small>${h(j)}</small><b>${rows.filter(x=>x.jenjang===j).length}</b></div>`).join('')}<div class="sc gr"><small>Negeri</small><b>${ng}</b></div><div class="sc"><small>Swasta</small><b>${rows.filter(x=>x.status_sekolah==='Swasta').length}</b></div></div>`,
+    filters:[{k:'jenjang',l:'Jenjang',opts:jn,get:x=>x.jenjang},{k:'status',l:'Status',opts:['Negeri','Swasta'],get:x=>x.status_sekolah},{k:'kec',l:'Kecamatan',opts:kc,get:x=>x.kecamatan}],
+    hay:x=>[x.nama,x.npsn,x.kecamatan,x.desa,x.alamat].join(' '),
+    cols:[['Sekolah',x=>`<b>${h(x.nama)}</b><small>NPSN ${h(x.npsn)}</small>`],['Jenjang',x=>h(x.jenjang||'–')],['Status',x=>h(x.status_sekolah||'–')],['Kecamatan',x=>h(x.kecamatan||'–')],['Akreditasi',x=>h(x.akreditasi||'–')],['Siswa',x=>h(x.jumlah_siswa||'–')]],
+    act:x=>btn('prof',x.npsn,'Profil &amp; Guru',''),
+    click:async(a,npsn)=>{if(a==='prof')return profilSekolah(npsn,rows.find(x=>x.npsn===npsn))}});
+};
+async function profilSekolah(npsn,s){
+  const p=await api('profilSekolah',{npsn}),sk=p.sekolah||s||{};
+  const tb=(hd,rs)=>rs.length?`<div class="tw"><table class="lt"><thead><tr>${hd.map(x=>`<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${rs.map(r=>`<tr>${hd.map(x=>`<td>${h(x[1](r)||'–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">Belum ada data.</div>';
+  const rb=p.rombel||[],ta=[...new Set(rb.map(x=>x.tahun_ajaran))].sort().reverse()[0]||'',rbT=rb.filter(x=>x.tahun_ajaran===ta);
+  const siswa=rbT.reduce((t,x)=>t+(Number(x.jumlah_siswa)||0),0);
+  const gr=p.guru||[],gc=gr.filter(g=>(!g.jenis_ptk||g.jenis_ptk==='Guru')&&g.status_tugas!=='Non Induk');
+  const maps=sk.lat&&sk.lng?` · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(sk.lat+','+sk.lng)}">Google Maps</a>`:'';
+  modal('Profil — '+(sk.nama||npsn),`${kvH([['NPSN',sk.npsn],['Jenjang / Status',[sk.jenjang,sk.status_sekolah].filter(Boolean).join(' / ')],['Kecamatan / Desa',[sk.kecamatan,sk.desa].filter(Boolean).join(' / ')],['Alamat',sk.alamat],['Telepon',sk.no_telp],['Akreditasi',sk.akreditasi]])}${maps?`<p style="margin:-6px 0 12px">📍${maps}</p>`:''}
+    <div class="sg"><div class="sc"><small>Guru induk</small><b>${gc.length}</b></div><div class="sc"><small>Rombel ${h(ta)}</small><b>${rbT.length}</b></div><div class="sc"><small>Siswa (rombel)</small><b>${siswa}</b></div></div>
+    <div class="sec3">Kepala Sekolah</div>${tb([['Nama',x=>x.nama],['NIP',x=>x.nip],['Status',x=>x.status_kepsek],['TMT',x=>d10(x.tmt)]],p.kepsek||[])}
+    <div class="sec3">Pengawas Pembina</div>${tb([['Kategori',x=>x.kategori],['Nama',x=>x.nama],['NIP',x=>x.nip]],p.pembina||[])}
+    <div class="sec3">Daftar Guru &amp; Tenaga Kependidikan (${gr.length})</div>${tb([['Nama',x=>x.nama],['Jabatan PTK',x=>x.jabatan_ptk],['Status',x=>x.status],['Mapel',x=>x.mapel],['Jam',x=>x.jam_mengajar],['Tugas',x=>x.status_tugas]],gr)}`);
+}
+
+/* --- Data Guru (hanya lihat) --- */
+PG.guru=async my=>{
+  const r=await api('list',{entity:'guru'});if(my!==RT)return;
+  const rows=r.rows||[];DATA.guru=rows;
+  const opt=k=>[...new Set(rows.map(x=>x[k]).filter(Boolean))].sort();
+  mountList({key:'guru',title:'Data Guru (hanya lihat)',rows,
+    note:'<p class="sub" style="margin:0 0 10px">Gunakan data ini untuk mencocokkan NIP, sekolah asal, status, dan jam mengajar saat memverifikasi permohonan.</p>',
+    filters:[{k:'jenjang',l:'Jenjang',opts:opt('jenjang'),get:x=>x.jenjang},{k:'status',l:'Status',opts:opt('status'),get:x=>x.status},{k:'tugas',l:'Tugas',opts:['Induk','Non Induk'],get:x=>x.status_tugas}],
+    hay:x=>[x.nama,x.nip,x.nik,x.nuptk,x.mapel,sekNama(x.npsn_sekolah),x.tempat_tugas].join(' '),
+    cols:[['Nama',x=>`<b>${h(x.nama)}</b><small>${h(x.nip||x.nuptk||'tanpa NIP')}</small>`],['Sekolah',x=>`${h(x.tempat_tugas||sekTxt(x.npsn_sekolah))}<small>${h(x.status_tugas||'')}</small>`],['Jenjang',x=>h(x.jenjang||'–')],['Status',x=>h(x.status||'–')],['Jabatan PTK',x=>h(x.jabatan_ptk||'–')],['Mapel',x=>h(x.mapel||'–')],['Jam',x=>h(x.jam_mengajar||'–')]],
+    act:x=>btn('det',x.id,'Detail'),
+    tools:btn('rf',null,'↻ Perbarui'),
+    click:(a,id)=>{
+      if(a==='rf'){render();return}
+      const g=rows.find(x=>x.id===id);if(!g)return;
+      modal('Detail Guru — '+g.nama,kvH((M.schema.guru?M.schema.guru.fields:[]).map(f=>[f.l,f.t==='ref'?(g[f.k]?sekTxt(g[f.k])+' ('+g[f.k]+')':''):f.t==='date'?d10(g[f.k]):g[f.k]])));
+    }});
+};
+
+/* --- Kebutuhan Guru (hanya lihat) --- */
+const KB={jenjang:'SD',tahun:'',honor:false,semua:false};
+PG.keb=async my=>{
+  const d=await api('analisis',{jenjang:KB.jenjang,tahun:KB.tahun,hitung:KB.honor?'honor':'asn'});if(my!==RT)return;
+  KB.tahun=d.tahun;
+  const neg=r=>String(r.status_sekolah||'').toLowerCase().includes('negeri');
+  const rows=d.rows.filter(r=>KB.semua||neg(r));
+  const t=d.total,nm={};(d.standar.kat||[]).forEach(c=>nm[c.k]=c.n);
+  const ctl=`<div class="card"><h2>Kebutuhan Guru — ${h(KB.jenjang)}</h2><div class="lh"><label class="ck">Jenjang <select id="kj">${['TK','SD','SMP'].map(j=>`<option${j===KB.jenjang?' selected':''}>${j}</option>`).join('')}</select></label><label class="ck">Tahun Ajaran <select id="kt">${(d.tahunList.length?d.tahunList:['']).map(y=>`<option${y===d.tahun?' selected':''}>${h(y)}</option>`).join('')}</select></label><label class="ck"><input type="checkbox" id="kh"${KB.honor?' checked':''}> Hitung guru honor</label><label class="ck"><input type="checkbox" id="ks"${KB.semua?' checked':''}> Termasuk swasta</label></div><p class="sub" style="margin:0">Beban 1 guru = ${d.standar.beban} JTM/minggu. Merah = kekurangan, kuning = kelebihan. Gunakan untuk menilai apakah sekolah tujuan memang kekurangan guru.</p></div>`;
+  const sum=rows.filter(r=>r.ada_rombel);const sm=f=>Math.round(sum.reduce((a,r)=>a+r[f],0)*10)/10;
+  const top=`<div class="stack">${ctl}<div class="sg" style="margin:0"><div class="sc"><small>Sekolah</small><b>${rows.length}</b></div><div class="sc"><small>Kebutuhan</small><b>${sm('butuh')}</b></div><div class="sc"><small>Guru ada</small><b>${sm('ada')}</b></div><div class="sc rd"><small>Kekurangan</small><b>${sm('kurang')}</b></div><div class="sc am"><small>Kelebihan</small><b>${sm('lebih')}</b></div></div></div><div style="height:20px"></div>`;
+  mountList({key:'keb',title:'Rincian per Sekolah',rows,top,
+    filters:[{k:'st',l:'Status',opts:['Sesuai','Kurang','Lebih','Kurang & Lebih','Rombel belum diisi'],get:x=>x.status}],
+    hay:x=>[x.nama,x.npsn,x.kecamatan].join(' '),
+    cols:[['Sekolah',x=>`<b>${h(x.nama)}</b><small>${h(x.kecamatan||'')} · NPSN ${h(x.npsn)}</small>`],['Rombel',x=>x.rombel],['Siswa',x=>x.siswa],['Butuh',x=>x.butuh],['Ada',x=>x.ada],['Kurang',x=>x.kurang?`<span class="neg">${x.kurang}</span>`:'0'],['Lebih',x=>x.lebih?`<span class="pos">${x.lebih}</span>`:'0'],['Status',x=>badge(x.status)]],
+    act:x=>btn('det',x.npsn,'Rincian'),
+    click:(a,npsn)=>{
+      const r=rows.find(x=>x.npsn===npsn);if(!r)return;
+      modal('Rincian — '+r.nama,`${kvH([['Rombel',r.rombel],['Siswa',r.siswa],['Status',r.status],['Guru tak terklasifikasi',r.lain]])}<div class="tw"><table class="lt"><thead><tr><th>Kelompok Guru</th><th>Butuh</th><th>Ada</th><th>Kurang</th><th>Lebih</th></tr></thead><tbody>${r.detail.map(x=>`<tr><td>${h(nm[x.k]||x.k)}</td><td>${x.butuh}</td><td>${x.ada}</td><td>${x.kurang?`<span class="neg">${x.kurang}</span>`:'0'}</td><td>${x.lebih?`<span class="pos">${x.lebih}</span>`:'0'}</td></tr>`).join('')}</tbody></table></div>`);
+    }});
+  const re=()=>render();
+  $('#kj').onchange=e=>{KB.jenjang=e.target.value;KB.tahun='';re()};
+  $('#kt').onchange=e=>{KB.tahun=e.target.value;re()};
+  $('#kh').onchange=e=>{KB.honor=e.target.checked;re()};
+  $('#ks').onchange=e=>{KB.semua=e.target.checked;re()};
+};
+
+/* ===== router ===== */
+let RT=0;
+async function render(){
+  const k=(location.hash||'#mutasi').slice(1),key=PAGES[k]?k:'mutasi',my=++RT;
+  $('#nav').innerHTML=navH(key);
+  $('#hico').textContent=PAGES[key][0];$('#htl').textContent=PAGES[key][1];$('#hb').textContent=PAGES[key][1];document.title=PAGES[key][1]+' – Modul Mutasi';
+  $('#main').innerHTML='<div class="card"><p class="mu">Memuat…</p></div>';
+  try{await PG[key](my)}catch(e){if(my===RT)$('#main').innerHTML=`<div class="card"><div class="eb" style="margin-top:20px">${h(e.message)}</div></div>`}
+}
+addEventListener('hashchange',render);
+async function boot(){
+  $('#yr').textContent=new Date().getFullYear();
+  [['lg1','logo-kotim.png'],['lg2','logo-disdik.png'],['lg3','gedung.png']].forEach(([i,src])=>{const e=$('#'+i);e.src=src;e.onerror=()=>e.style.display='none'});
+  if(!M.tk){location.replace('index.html');return}
+  try{
+    const r=await api('bootstrap');M.user=r.user;M.schema=r.schema||{};M.refs=r.refs||M.refs;
+    sessionStorage.setItem('pdus',JSON.stringify(M.user));sessionStorage.setItem('pdrf',JSON.stringify(M.refs));
+  }catch(e){$('#main').innerHTML=`<div class="card"><div class="eb" style="margin-top:20px">${h(e.message)}</div></div>`;return}
+  if(!['superadmin','admin_dinas','admin_mutasi'].includes(M.user.role)){location.replace('index.html');return}
+  $('#rf').innerHTML=M.refs.map(x=>`<option value="${h(x.npsn+' · '+x.nama)}"></option>`).join('');
+  usrH();sbSync();render();
+}
+boot();
+</script></body></html>
